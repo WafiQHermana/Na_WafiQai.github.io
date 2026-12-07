@@ -1,0 +1,24 @@
+{
+  "name": "apb-command-center",
+  "version": "2.0.0",
+  "description": "APB Command Center - Sistem Keamanan Perumahan IoT (WebSocket + Firebase Dual-Line, AutoSync 3-Arah, Ping Watchdog 15s, Aplikasi HP Warga & Satpam, ESP32, KiCad PCB)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "start:wa": "node server.js --with-wa",
+    "postinstall": "npm --prefix extracted_source install"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^13.0.0",
+    "helmet": "^8.0.0",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

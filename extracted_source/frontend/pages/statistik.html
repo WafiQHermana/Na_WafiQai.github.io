@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Statistik · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="statistik" data-title="Statistik & Grafik" data-sub="Analisis kejadian darurat per perumahan">
+<main id="content">
+  <div class="toolbar"><label for="sel" class="muted">Perumahan:</label><select id="sel" style="min-width:260px"></select><span class="sp"></span>
+    <button class="btn" id="btnRef"></button></div>
+  <div id="out"></div>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  import { api } from "/assets/js/api.js";
+  import { icon, esc, $, donut, stackedBars, COLORS, emptyState } from "/assets/js/ui.js";
+  await boot();
+  $("#btnRef").innerHTML = icon("refresh", 15) + " Muat ulang";
+
+  async function show() {
+    const key = $("#sel").value;
+    if (!key) { $("#out").innerHTML = `<div class="card">${emptyState("Belum ada perumahan.", "chart")}</div>`; return; }
+    try {
+      const s = await api.getStats(key);
+      const rate = s.total ? Math.round((s.status.selesai / s.total) * 100) : 0;
+      $("#out").innerHTML = `<div class="grid g-kpi" style="margin-bottom:18px">
+        <div class="card kpi"><div class="ico">${icon("list", 24)}</div><div><div class="lbl">Total Kejadian</div><div class="val">${s.total}</div></div></div>
+        <div class="card kpi"><div class="ico red">${icon("siren", 24)}</div><div><div class="lbl">Darurat</div><div class="val">${s.priority.darurat}</div></div></div>
+        <div class="card kpi"><div class="ico amber">${icon("alert", 24)}</div><div><div class="lbl">Penting</div><div class="val">${s.priority.penting}</div></div></div>
+        <div class="card kpi"><div class="ico green">${icon("check", 24)}</div><div><div class="lbl">Tingkat Penyelesaian</div><div class="val">${rate}%</div></div></div></div>
+        <div class="grid g-eq"><div class="card"><div class="card-h"><h3>Distribusi Prioritas</h3></div><div class="card-b" id="g1"></div></div>
+        <div class="card"><div class="card-h"><h3>Status Penanganan</h3></div><div class="card-b" id="g2"></div></div></div>
+        <div class="card" style="margin-top:18px"><div class="card-h"><h3>Kejadian per Warga</h3></div><div class="card-b" id="g3"></div></div>`;
+      donut($("#g1"), ["darurat", "penting", "biasa"].map((k) => ({ label: k, value: s.priority[k], color: COLORS[k] })), "kejadian");
+      donut($("#g2"), ["selesai", "proses"].map((k) => ({ label: k, value: s.status[k], color: COLORS[k] })), "kejadian");
+      stackedBars($("#g3"), s.users, ["darurat", "penting", "biasa"].map((k) => ({ key: k, label: k, color: COLORS[k] })));
+    } catch (e) { $("#out").innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
+  }
+  try {
+    const { items } = await api.listPerumahan({ limit: 100 });
+    $("#sel").innerHTML = items.map((p) => `<option value="${esc(p.key)}">${esc(p.nama)}</option>`).join("");
+  } catch (e) { $("#out").innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
+  $("#sel").onchange = show; $("#btnRef").onclick = show; show();
+</script>
+</body>
+</html>

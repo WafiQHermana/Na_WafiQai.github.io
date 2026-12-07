@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard User · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="ready">
+<div class="shell-main" style="margin-left:0">
+  <header class="topbar">
+    <img src="/assets/img/logo.svg" width="32" alt="">
+    <div class="ttl"><h1>Dashboard User</h1><div class="sub">Status keamanan perumahan</div></div>
+    <div class="sp"></div>
+    <div class="chips"><span class="chip" id="chipNet">Memeriksa…</span></div>
+    <a class="btn sm" href="/mobile/index.html" style="background:#dc2626;color:#fff;margin-left:12px;font-weight:700">📱 Buka Aplikasi HP</a>
+    <a class="btn sm primary" id="adminLink" href="/" hidden style="margin-left:12px">Buka Dashboard Admin</a>
+    <div class="user-box"><div class="avatar" id="avatar">?</div>
+      <div class="who"><b id="uname">…</b>User</div>
+      <button class="btn icon" id="logoutBtn" title="Keluar" aria-label="Keluar"></button></div>
+  </header>
+  <main class="content">
+    <section class="hero" id="hero"></section>
+    <div class="grid" style="margin-top:18px">
+      <div class="card"><div class="card-h"><h3>Alarm Aktif</h3></div><div class="card-b flush" id="alarms"></div></div>
+      <div class="card" id="musicCard" hidden>
+        <div class="card-h"><h3>Musik</h3><span class="sp"></span><span class="muted small">Didukung oleh Spotify</span></div>
+        <div class="card-b" id="musicBody"></div>
+      </div>
+      <div class="card"><div class="card-h"><h3>Riwayat Terbaru</h3></div>
+        <div class="card-b flush table-wrap"><table>
+          <thead><tr><th>Waktu</th><th>Kejadian</th><th>Perumahan</th><th>Prioritas</th></tr></thead>
+          <tbody id="logBody"><tr><td colspan="4" class="muted">Memuat…</td></tr></tbody></table></div></div>
+    </div>
+  </main>
+  <footer class="footer">APB Command Center · Tampilan user (hanya baca)</footer>
+      </div>
+<script type="module">
+  import { api, requireLogin, signOutAll, poll } from "/assets/js/api.js";
+  import { icon, esc, $, badge, emptyState } from "/assets/js/ui.js";
+  import { mountMusic } from "/assets/js/music.js";
+  import { particles } from "/assets/js/particles.js";
+  const user = await requireLogin();
+  // Latar partikel di belakang seluruh halaman (kartu tetap di atasnya)
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;z-index:0;pointer-events:none";
+  document.body.prepend(bg);
+  particles(bg, { color: "29,78,216", density: 11000, max: 110, link: 140, pointer: window });
+  document.querySelector(".shell-main").style.cssText += ";position:relative;z-index:1";
+  $("#logoutBtn").innerHTML = icon("logout", 18);
+  let me = { name: "", email: "", isAdmin: false };
+  try { me = await api.userMe(); } catch (e) { /* requireLogin sudah menangani sesi tidak valid */ }
+  const name = me.name || me.email || user.displayName || user.email || "User";
+  $("#uname").textContent = name; $("#avatar").textContent = name.trim().charAt(0).toUpperCase();
+  $("#adminLink").hidden = !me.isAdmin;
+  $("#logoutBtn").onclick = async () => { if (user.local) return location.reload(); await signOutAll(); location.replace("/login.html"); };
+
+  // ---------- Musik (Spotify) ----------
+  if (me.music) { $("#musicCard").hidden = false; mountMusic($("#musicBody"), { inline: true }); }
+
+  const fmt = (t) => new Date(t).toLocaleString("id-ID", { hour12: false });
+  poll(async () => {
+    const [s, h] = await Promise.all([api.userStatus(), api.userHistory(15)]);
+    const on = s.alarms.length > 0;
+    $("#chipNet").className = "chip " + (s.online ? "ok" : "bad");
+    $("#chipNet").innerHTML = icon(s.online ? "wifi" : "wifioff", 14) + (s.online ? " Sistem online" : " Mode offline (lokal)");
+    $("#hero").className = "hero" + (on ? " alarm" : "");
+    $("#hero").innerHTML = `<div class="ring">${icon(on ? "siren" : "shield", 34)}</div>
+      <div><h2>${on ? "ALARM AKTIF - " + s.alarms.length + " lokasi" : "Situasi Aman"}</h2>
+      <p>${on ? "Petugas keamanan sedang menangani. Tetap tenang dan ikuti arahan petugas." : "Tidak ada peringatan darurat saat ini."}</p></div>`;
+    $("#alarms").innerHTML = on ? `<table><tbody>${s.alarms.map((a) => `<tr><td><b>${esc(a.perumahanNama)}</b></td><td>${badge(a.priority)}</td><td class="muted">${esc(a.time)}</td></tr>`).join("")}</tbody></table>`
+      : emptyState("Tidak ada alarm aktif.", "shield");
+    $("#logBody").innerHTML = h.items.length ? h.items.map((r) => `<tr><td>${esc(fmt(r.at))}</td>
+      <td>${r.event === "trigger" ? '<span class="badge darurat">Alarm</span>' : '<span class="badge selesai">Selesai</span>'}</td>
+      <td>${esc(r.perumahan || "-")}</td><td>${r.priority ? badge(r.priority) : "-"}</td></tr>`).join("")
+      : `<tr><td colspan="4">${emptyState("Belum ada riwayat alarm.")}</td></tr>`;
+  }, 8000);
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "adminpb-wispbyte",
+  "version": "1.0.0",
+  "description": "AdminPB backend + dashboard + bot WhatsApp dalam satu proses",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.22",
+    "aedes": "^0.51.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^13.0.0",
+    "helmet": "^8.0.0",
+    "mqtt": "^5.10.1",
+    "pino": "^9.0.0",
+    "qrcode-terminal": "^0.12.0",
+    "websocket-stream": "^5.5.2",
+    "ws": "^8.18.0"
+  },
+  "overrides": {
+    "libsignal": "6.0.0"
+  }
+}

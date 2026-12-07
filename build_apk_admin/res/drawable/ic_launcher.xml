@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Background: Midnight Obsidian Tactical Navy -->
+    <path
+        android:fillColor="#0B132B"
+        android:pathData="M0,0h108v108h-108z"/>
+    <!-- Outer Octagon / Gold Command Ring -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,6 C27.5,6 6,27.5 6,54 C6,80.5 27.5,102 54,102 C80.5,102 102,80.5 102,54 C102,27.5 80.5,6 54,6 Z M54,95 C31.4,95 13,76.6 13,54 C13,31.4 31.4,13 54,13 C76.6,13 95,31.4 95,54 C95,76.6 76.6,95 54,95 Z"/>
+    <!-- Tactical 8-Point Officer Star (Gold/Amber) -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M54,18 L62,38 L83,30 L74,50 L94,54 L74,58 L83,78 L62,70 L54,90 L46,70 L25,78 L34,58 L14,54 L34,50 L25,30 L46,38 Z"/>
+    <!-- Center Officer Security Shield (Midnight Navy) -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M54,32 L72,40 L72,56 C72,68 64,76 54,80 C44,76 36,68 36,56 L36,40 Z"/>
+    <!-- Center Officer Security Shield Border (Pure Gold) -->
+    <path
+        android:fillColor="#FCD34D"
+        android:pathData="M54,36 L68,43 L68,55 C68,64.5 61.5,71.5 54,75 C46.5,71.5 40,64.5 40,55 L40,43 Z M54,41 L44,46 L44,55 C44,62 48.5,67.5 54,70.5 C59.5,67.5 64,62 64,55 L64,46 Z"/>
+    <!-- Security Center Star (Pure White) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,47 L56.5,53 L62.5,53 L57.5,56.8 L59.5,62.8 L54,58.8 L48.5,62.8 L50.5,56.8 L45.5,53 L51.5,53 Z"/>
+</vector>

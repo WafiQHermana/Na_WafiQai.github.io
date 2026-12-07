@@ -1,0 +1,59 @@
+# =====================================================================
+#  .gitignore - APB Command Center (Server, Web, APK, ESP32, PCB KiCad)
+# =====================================================================
+
+# Node.js dependencies
+node_modules/
+**/node_modules/
+npm-debug.log*
+
+# Kredensial rahasia & kunci privat (JANGAN di-push ke repo publik!)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+**/firebase-admin.json
+**/*service-account*.json
+!**/firebase-admin.example.json
+
+# Sesi login WhatsApp Baileys
+extracted_source/auth_info/
+**/auth_info/
+**/auth_info_baileys/
+
+# Data runtime lokal & cache data pribadi warga di server
+extracted_source/backend/data/*.json
+extracted_source/backend/data/*.jsonl
+!extracted_source/backend/data/.gitkeep
+
+# Arsip backup lama berukuran besar (>100 MB batas GitHub)
+*.tar.gz
+
+# File sementara kompilasi APK (file hasil akhir *.apk di root TETAP di-push!)
+*.apk.idsig
+build_apk_warga/bin/classes/
+build_apk_warga/bin/base.apk
+build_apk_warga/bin/aligned.apk
+build_apk_warga/bin/classes.dex
+build_apk_warga/compiled_res.zip
+build_apk_warga/gen/
+build_apk_admin/bin/classes/
+build_apk_admin/bin/base.apk
+build_apk_admin/bin/aligned.apk
+build_apk_admin/bin/classes.dex
+build_apk_admin/compiled_res.zip
+build_apk_admin/gen/
+android_apk_build/bin/classes/
+android_apk_build/bin/base.apk
+android_apk_build/bin/aligned.apk
+android_apk_build/bin/classes.dex
+android_apk_build/compiled_res.zip
+android_apk_build/gen/
+
+# Build sementara Flutter / OS
+Aplikasi-Handphone-Flutter/build/
+Aplikasi-Handphone-Flutter/.dart_tool/
+.DS_Store
+Thumbs.db

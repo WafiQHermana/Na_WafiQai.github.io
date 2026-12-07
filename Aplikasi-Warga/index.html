@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>APB Warga · Panic Button & Home Security</title>
+  
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#070a14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="APB Warga">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- Ambient Space Lights -->
+  <div class="ambient-glow glow-top-warga"></div>
+  <div class="ambient-glow glow-bottom-warga"></div>
+  <div class="cyber-grid"></div>
+
+  <!-- ==================== VIEW 1: LOGIN WARGA ==================== -->
+  <div class="login-wrapper" id="loginSection" style="display: none;">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo">
+          <svg viewBox="0 0 24 24"><path d="M12 3L2 11h3v10h14V11h3L12 3zm0 4.5l6 4.8V19H6v-6.7l6-4.8zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg>
+        </div>
+        <h2>APB WARGA</h2>
+        <p class="login-subtitle">Sistem Keamanan & Tombol Panik Warga</p>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <div class="form-group">
+          <label for="loginServerUrl">SERVER LOKAL (TANPA INTERNET / LAN)</label>
+          <div class="input-wrap">
+            <span class="input-icon">📡</span>
+            <input type="text" class="cyber-input-field" id="loginServerUrl" placeholder="Contoh: http://10.173.144.177:12212">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="loginPerumahan">PILIH LINGKUNGAN PERUMAHAN</label>
+          <div class="input-wrap">
+            <span class="input-icon">🏘️</span>
+            <select class="cyber-input-field" id="loginPerumahan" required>
+              <option value="malang">Perumahan Malang</option>
+              <option value="pasuruan">Perumahan Pasuruan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="loginId">NOMOR RUMAH / NO. WHATSAPP</label>
+          <div class="input-wrap">
+            <span class="input-icon">🏠</span>
+            <input type="text" class="cyber-input-field" id="loginId" placeholder="Contoh: A-12 atau 081234567890" required autocomplete="username">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">KATA SANDI / PIN WARGA</label>
+          <div class="input-wrap">
+            <span class="input-icon">🔒</span>
+            <input type="password" class="cyber-input-field" id="loginPassword" placeholder="Masukkan Kata Sandi / PIN" required autocomplete="current-password">
+          </div>
+        </div>
+
+        <div class="login-alert" id="loginErrorMsg" style="display: none;">
+          ⚠️ Nomor rumah atau PIN tidak terdaftar!
+        </div>
+
+        <button type="submit" class="btn-cyber-primary" id="btnSubmitLogin">
+          <span>MASUK KE SISTEM WARGA</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.14 12l-8.29-8.29-1.42 1.42L16.86 11H5v2z"/></svg>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <div class="demo-box">
+          <div class="demo-title">💡 AKUN UJI COBA DEFAULT:</div>
+          <div>Rumah: <b>A-12</b> &nbsp;|&nbsp; PIN: <b>123</b></div>
+        </div>
+        <p class="login-note">
+          Akun warga dibuat dan didaftarkan oleh Petugas Satpam / Pengurus RT melalui <b>Aplikasi Admin</b>.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 2: DASHBOARD UTAMA WARGA ==================== -->
+  <div class="app-wrapper" id="mainSection" style="display: none;">
+    <!-- Top Command Header -->
+    <header class="command-header">
+      <div class="brand-badge">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 3L2 11h3v10h14V11h3L12 3zm0 4.5l6 4.8V19H6v-6.7l6-4.8zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg>
+        </div>
+        <div class="brand-meta">
+          <h1>APB WARGA</h1>
+          <div class="system-status">
+            <span class="pulse-dot"></span>
+            <span id="connStatusText">ONLINE · CLOUD CONNECTED</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-tools">
+        <button class="tool-btn danger" id="btnLogout" title="Keluar dari Akun" aria-label="Logout">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Resident Telemetry Card -->
+    <div class="telemetry-card">
+      <div class="telemetry-left">
+        <div class="avatar-hud" id="residentAvatar">W</div>
+        <div class="resident-info">
+          <h2 id="residentName">Warga</h2>
+          <p id="residentHouse">Rumah - · Perumahan</p>
+        </div>
+      </div>
+      <div>
+        <span class="role-tag user" id="roleBadge">👤 Warga Terverifikasi</span>
+      </div>
+    </div>
+
+    <!-- Futuristic Panic Reactor Zone -->
+    <main class="panic-zone">
+      <div class="reactor-frame">
+        <div class="hud-ring-outer"></div>
+        <div class="hud-ring-inner"></div>
+        <div class="ambient-radar"></div>
+        <div class="ambient-radar"></div>
+
+        <!-- Circular Countdown SVG -->
+        <svg class="countdown-svg" viewBox="0 0 270 270">
+          <circle class="countdown-track" cx="135" cy="135" r="125"></circle>
+          <circle class="countdown-bar" id="progressCircle" cx="135" cy="135" r="125"></circle>
+        </svg>
+
+        <button class="panic-core-btn darurat" id="panicBtn" aria-label="Tombol Darurat Utama">
+          <div class="core-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+          </div>
+          <div class="core-title">PANIC</div>
+          <div class="core-subtitle">TAHAN 1.5 DETIK</div>
+        </button>
+      </div>
+
+      <div class="countdown-telemetry" id="holdCounter">TAHAN 1.5 DETIK UNTUK MENGIRIM SINYAL DARURAT</div>
+    </main>
+
+    <!-- Tactical Emergency Controls Card -->
+    <div class="tactical-card">
+      <!-- 3-Tier Priority Matrix -->
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot red"></span>
+          <span>Tingkat Prioritas Ancaman</span>
+        </div>
+        <span class="badge-subtle red">LEVEL PROTOKOL</span>
+      </div>
+      <div class="priority-grid">
+        <div class="prio-card active darurat" data-priority="darurat">
+          <span class="prio-icon">🚨</span>
+          <span class="prio-label">Darurat</span>
+        </div>
+        <div class="prio-card penting" data-priority="penting">
+          <span class="prio-icon">⚠️</span>
+          <span class="prio-label">Penting</span>
+        </div>
+        <div class="prio-card biasa" data-priority="biasa">
+          <span class="prio-icon">ℹ️</span>
+          <span class="prio-label">Biasa</span>
+        </div>
+      </div>
+
+      <!-- Quick Emergency Scenario Chips -->
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot blue"></span>
+          <span>Skenario Cepat</span>
+        </div>
+        <span class="badge-subtle blue">PILIH TEMPLATE</span>
+      </div>
+      <div class="scenario-grid">
+        <button class="scenario-chip active" data-msg="Tolong! Ada Maling / Penyusup Masuk Rumah!">🥷 Maling / Penyusup</button>
+        <button class="scenario-chip" data-msg="Kebakaran / Gas Bocor Terdeteksi!">🔥 Kebakaran / Gas</button>
+        <button class="scenario-chip" data-msg="Darurat Medis! Butuh Ambulans Segera!">🚑 Medis / Ambulans</button>
+        <button class="scenario-chip" data-msg="Ada Orang Mencurigakan di Depan Rumah!">👁️ Mencurigakan</button>
+        <button class="scenario-chip" data-msg="Bencana Alam / Gangguan Keamanan Lingkungan!">🌊 Bencana / Darurat</button>
+      </div>
+
+      <!-- Custom Message Input -->
+      <div class="custom-msg-wrap">
+        <input type="text" class="cyber-input" id="customMsgInput" placeholder="Ketik pesan darurat khusus di sini…" value="Tolong! Ada Maling / Penyusup Masuk Rumah!">
+      </div>
+
+      <!-- Live GPS Telemetry Bar -->
+      <div class="telemetry-gps-bar">
+        <div class="gps-left">
+          <div class="gps-icon-live">📍</div>
+          <div>
+            <div class="gps-coords-text" id="geoCoords">Mencari Sinyal Satelit GPS…</div>
+            <div class="gps-accuracy-text" id="geoStatusText">Presisi Tinggi (WGS84)</div>
+          </div>
+        </div>
+        <button class="btn-gps-sync" id="btnRefreshGps">SINKRON</button>
+      </div>
+
+      <!-- Home Security ARMED / DISARMED Switch -->
+      <div class="security-status-widget">
+        <div class="widget-info">
+          <h5 id="securityModeLabel">STATUS SENSOR: ARMED (SIAGA)</h5>
+          <p>Sensor pintu MC-38 aktif melindungi rumah</p>
+        </div>
+        <label class="cyber-switch">
+          <input type="checkbox" id="securitySwitch" checked>
+          <span class="switch-rail"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Live Incident Feed Card (SCROLLABLE BOX BERBATAS KOTAK) -->
+    <div class="timeline-card">
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot green"></span>
+          <span>Radar Kejadian Lingkungan</span>
+        </div>
+        <span class="badge-subtle green">● LIVE STREAM</span>
+      </div>
+      <!-- KOTAK LOG DENGAN BATASAN MAX-HEIGHT DAN BISA DI-SCROLL -->
+      <div class="incident-scroll-box" id="incidentScrollBox">
+        <div class="incident-feed" id="historyList">
+          <div class="empty-state-card">Menghubungkan ke Cloud Database…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom In-App Logout Modal (Tanpa dialog confirm browser) -->
+  <div class="cyber-modal-overlay" id="modalLogoutWarga" style="display: none;">
+    <div class="cyber-modal-card">
+      <div class="modal-icon-badge slate">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+      </div>
+      <h3 class="modal-title">Keluar dari Akun Warga</h3>
+      <p class="modal-description">
+        Apakah Anda yakin ingin keluar dari akun Warga pada perangkat ini?
+      </p>
+      <div class="modal-button-group">
+        <button type="button" class="btn-modal-cancel" id="btnCancelLogoutWarga">Batal</button>
+        <button type="button" class="btn-modal-confirm red" id="btnConfirmLogoutWarga">
+          <span>Keluar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cyber Toast Notification -->
+  <div class="cyber-toast" id="toast">Notifikasi Sistem</div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

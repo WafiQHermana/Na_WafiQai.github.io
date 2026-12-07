@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kelola Admin · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="admin" data-title="Kelola Admin" data-sub="Akun Google yang boleh masuk ke dashboard dari jarak jauh">
+<main id="content">
+  <div class="toolbar">
+    <p class="muted small" style="margin:0">Daftar disimpan di database. Tambah atau hapus akun di sini, tanpa mengubah file <code>.env</code> atau restart server.</p>
+    <span class="sp"></span>
+    <button class="btn primary" id="btnAdd"></button>
+  </div>
+  <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="flex:1;min-width:240px"><b>Persetujuan otomatis</b>
+      <div class="muted small" id="autoTxt">Memuat…</div></div>
+    <button class="btn" id="btnAuto" disabled>…</button>
+  </div></div>
+  <div class="card" id="reqCard" hidden style="margin-bottom:16px">
+    <div class="card-h"><h3>Permintaan Akses <span class="badge penting" id="reqCount"></span></h3></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Email Google</th><th>Nama</th><th>Diminta</th><th class="right">Aksi</th></tr></thead>
+      <tbody id="reqBody"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Email Google</th><th>Nama</th><th>Peran</th><th>Ditambahkan</th><th class="right">Aksi</th></tr></thead>
+      <tbody id="body"><tr><td colspan="5"><div class="skeleton" style="height:120px"></div></td></tr></tbody></table></div>
+  </div>
+  <p class="muted small" style="margin-top:12px">Admin <b>owner</b> berasal dari <code>ADMIN_EMAILS</code> dan tidak dapat dihapus lewat dashboard. Akun yang ditambahkan harus login dengan Google menggunakan email yang sama dan sudah terverifikasi.</p>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  import { api } from "/assets/js/api.js";
+  import { icon, esc, $, $$, modal, confirmBox, toast, emptyState } from "/assets/js/ui.js";
+  await boot();
+  $("#btnAdd").innerHTML = icon("plus", 16) + " Tambah Admin";
+
+  const fmtDate = (t) => { const d = new Date(t); return t && !isNaN(d) ? d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-"; };
+
+  let auto = true;
+  async function loadAuto() {
+    try {
+      auto = (await api.getAdminSettings()).autoApprove;
+      $("#autoTxt").innerHTML = auto
+        ? "<b style='color:var(--green)'>AKTIF</b> · siapa pun yang login dengan Google langsung menjadi admin. Menghapus admin tidak berguna selama ini aktif, karena akun itu bisa masuk lagi."
+        : "<b>MATI</b> · akun baru harus menunggu persetujuan di bawah.";
+      $("#btnAuto").textContent = auto ? "Matikan" : "Aktifkan";
+      $("#btnAuto").className = "btn " + (auto ? "danger" : "primary");
+      $("#btnAuto").disabled = false;
+    } catch (e) { $("#autoTxt").textContent = e.message; }
+  }
+  $("#btnAuto").onclick = async () => {
+    if (!auto && !(await confirmBox("Aktifkan persetujuan otomatis? <b>Semua akun Google</b> yang login akan langsung mendapat akses admin (bisa mematikan alarm dan mengubah data).", { okText: "Aktifkan" }))) return;
+    try { await api.setAdminSettings({ autoApprove: !auto }); toast("Pengaturan disimpan.", "ok"); loadAuto(); } catch (e) { toast(e.message, "err"); }
+  };
+  loadAuto();
+
+  async function loadReq() {
+    try {
+      const r = await api.listAdminRequests();
+      $("#reqCard").hidden = !r.items.length;
+      $("#reqCount").textContent = r.items.length;
+      $("#reqBody").innerHTML = r.items.map((a) => `<tr>
+        <td><b>${esc(a.email)}</b></td><td>${esc(a.name || "-")}</td><td>${fmtDate(a.requestedAt)}</td>
+        <td class="act"><button class="btn sm primary" data-ok="${esc(a.email)}">${icon("check", 15)} Setujui</button>
+          <button class="btn sm danger" data-no="${esc(a.email)}">Tolak</button></td></tr>`).join("");
+      $$("[data-ok]").forEach((b) => b.onclick = async () => {
+        try { await api.approveAdminRequest(b.dataset.ok); toast("Akses disetujui.", "ok"); load(); } catch (e) { toast(e.message, "err"); loadReq(); }
+      });
+      $$("[data-no]").forEach((b) => b.onclick = async () => {
+        if (!(await confirmBox(`Tolak permintaan dari <b>${esc(b.dataset.no)}</b>?`, { danger: true, okText: "Tolak" }))) return;
+        try { await api.rejectAdminRequest(b.dataset.no); toast("Permintaan ditolak.", "ok"); loadReq(); } catch (e) { toast(e.message, "err"); }
+      });
+    } catch (e) { /* daftar utama sudah menampilkan error bila server bermasalah */ }
+  }
+
+  async function load() {
+    loadReq();
+    try {
+      const r = await api.listAdmins();
+      $("#body").innerHTML = r.items.length ? r.items.map((a) => `<tr>
+        <td><b>${esc(a.email)}</b>${a.me ? ' <span class="badge neutral">Anda</span>' : ""}</td>
+        <td>${esc(a.name || "-")}</td>
+        <td><span class="badge ${a.role === "owner" ? "penting" : "neutral"}">${a.role === "owner" ? "owner" : "admin"}</span></td>
+        <td>${fmtDate(a.addedAt)}<div class="muted small">${esc(a.addedBy || "")}</div></td>
+        <td class="act">${a.protected || a.me ? '<span class="muted small">—</span>'
+          : `<button class="btn sm icon danger" data-del="${esc(a.email)}" title="Hapus">${icon("trash", 15)}</button>`}</td></tr>`).join("")
+        : `<tr><td colspan="5">${emptyState("Belum ada admin.", "users")}</td></tr>`;
+      $$("[data-del]").forEach((b) => b.onclick = () => del(b.dataset.del));
+    } catch (e) { $("#body").innerHTML = `<tr><td colspan="5"><div class="err-box">${esc(e.message)}</div></td></tr>`; }
+  }
+
+  function form() {
+    modal({
+      title: "Tambah Admin",
+      body: `<div class="field"><label>Email Google</label><input id="fEmail" type="email" maxlength="254" placeholder="nama@gmail.com" autocomplete="off"></div>
+             <div class="field"><label>Nama (opsional)</label><input id="fNama" maxlength="80" placeholder="Mis. Pak Budi"></div>
+             <p class="muted small">Berlaku langsung setelah disimpan. Pemilik email cukup login dengan Google.</p>`,
+      onOk: async () => {
+        const d = { email: $("#fEmail").value.trim(), name: $("#fNama").value.trim() };
+        if (!d.email) { toast("Email wajib diisi.", "err"); return false; }
+        try { await api.addAdmin(d); toast("Admin ditambahkan.", "ok"); load(); }
+        catch (e) { toast(e.message, "err"); return false; }
+      },
+    });
+  }
+
+  async function del(email) {
+    if (!(await confirmBox(`Cabut akses admin untuk <b>${esc(email)}</b>?`, { danger: true, okText: "Hapus" }))) return;
+    try { await api.deleteAdmin(email); toast("Admin dihapus.", "ok"); load(); } catch (e) { toast(e.message, "err"); }
+  }
+
+  $("#btnAdd").onclick = form;
+  load();
+</script>
+</body>
+</html>

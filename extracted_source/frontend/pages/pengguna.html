@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Data Pengguna · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="pengguna" data-title="Data Pengguna" data-sub="Warga dan petugas yang terdaftar di seluruh perumahan">
+<main id="content">
+  <div class="toolbar">
+    <div class="search"><span id="sIco"></span><input id="q" type="search" placeholder="Cari nama atau nomor rumah…"></div>
+    <select id="fPer"><option value="">Semua perumahan</option></select>
+    <select id="fRole"><option value="">Semua peran</option><option value="user">Warga (user)</option><option value="satpam">Satpam</option><option value="admin">Admin</option></select>
+  </div>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Nama</th><th>No. Rumah</th><th>Telepon</th><th>Peran</th><th>Perumahan</th></tr></thead><tbody id="body"></tbody></table></div>
+    <div class="pager" id="pager"></div></div>
+  <p class="muted small" style="margin-top:12px">Kata sandi pengguna tidak pernah dikirim ke browser.</p>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  import { api, debounce } from "/assets/js/api.js";
+  import { icon, esc, $, pager, emptyState } from "/assets/js/ui.js";
+  await boot();
+  $("#sIco").innerHTML = icon("search", 16);
+  let page = 1, optsDone = false;
+  async function load() {
+    try {
+      const r = await api.listUsers({ q: $("#q").value.trim(), perumahan: $("#fPer").value, role: $("#fRole").value, page, limit: 10 });
+      page = r.page;
+      if (!optsDone) { optsDone = true; $("#fPer").innerHTML += r.perumahanOptions.map((o) => `<option value="${esc(o.key)}">${esc(o.nama)}</option>`).join(""); }
+      $("#body").innerHTML = r.items.length ? r.items.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.houseNumber)}</td><td>${esc(u.phoneNumber)}</td>
+        <td><span class="badge neutral">${esc(u.role)}</span></td><td><a href="/pages/detail.html?key=${encodeURIComponent(u.perumahanKey)}">${esc(u.perumahanName)}</a></td></tr>`).join("")
+        : `<tr><td colspan="5">${emptyState("Tidak ada pengguna yang cocok.", "users")}</td></tr>`;
+      pager($("#pager"), r, (n) => { page = n; load(); });
+    } catch (e) { $("#body").innerHTML = `<tr><td colspan="5"><div class="err-box">${esc(e.message)}</div></td></tr>`; }
+  }
+  const reset = () => { page = 1; load(); };
+  $("#q").addEventListener("input", debounce(reset, 300)); $("#fPer").onchange = reset; $("#fRole").onchange = reset;
+  load();
+</script>
+</body>
+</html>

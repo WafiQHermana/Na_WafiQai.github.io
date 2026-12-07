@@ -1,0 +1,1006 @@
+/* =====================================================================
+   APB Mobile - Futuristic Cyber-Tactical Emergency Command System
+   Ultra-Modern Responsive Design for Handphone & Android APK
+   ===================================================================== */
+:root {
+  --bg-dark: #060913;
+  --bg-card: rgba(13, 20, 36, 0.78);
+  --bg-card-glow: rgba(23, 33, 58, 0.9);
+  --border-neon: rgba(59, 130, 246, 0.25);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+
+  --red-core: #ef4444;
+  --red-neon: #ff2a2a;
+  --red-glow: rgba(239, 68, 68, 0.6);
+  --red-bg: rgba(239, 68, 68, 0.15);
+
+  --amber-core: #f59e0b;
+  --amber-neon: #ffb703;
+  --amber-glow: rgba(245, 158, 11, 0.55);
+
+  --blue-core: #3b82f6;
+  --blue-neon: #60a5fa;
+  --blue-glow: rgba(59, 130, 246, 0.45);
+
+  --green-core: #10b981;
+  --green-neon: #34d399;
+  --green-glow: rgba(16, 185, 129, 0.45);
+
+  --text-pure: #ffffff;
+  --text-bright: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+input, textarea, select {
+  user-select: text;
+}
+
+body {
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--bg-dark);
+  color: var(--text-bright);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+  overflow-x: hidden;
+  padding-top: calc(var(--safe-top) + 8px);
+  padding-bottom: calc(var(--safe-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(220, 38, 38, 0.15) 0%, transparent 60%),
+    radial-gradient(circle at 10% 40%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.06) 0%, transparent 50%);
+}
+
+/* Ambient Cyber Grid Overlay */
+.cyber-grid {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-size: 32px 32px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  z-index: 0;
+}
+
+.app-wrapper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ==========================================================
+   TOP COMMAND BAR
+   ========================================================== */
+.command-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+
+.brand-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ef4444, #991b1b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px var(--red-glow);
+  position: relative;
+}
+
+.brand-icon::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+}
+
+.brand-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: #fff;
+}
+
+.brand-meta h1 {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #ffffff, #cbd5e1);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.system-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--green-neon);
+  box-shadow: 0 0 10px var(--green-neon);
+  animation: radar-ping 1.8s infinite;
+}
+
+@keyframes radar-ping {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-bright);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tool-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================
+   RESIDENT TELEMETRY CARD
+   ========================================================== */
+.telemetry-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.telemetry-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-hud {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1e3a8a, #0f172a);
+  border: 2px solid rgba(59, 130, 246, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--blue-neon);
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.25);
+}
+
+.resident-info h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-pure);
+}
+
+.resident-info p {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.role-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.role-tag.user {
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--blue-neon);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.role-tag.satpam {
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--amber-neon);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+}
+
+/* ==========================================================
+   ACTIVE EMERGENCY STROBE HUD (ALARM LIVE)
+   ========================================================== */
+.emergency-hud-banner {
+  display: none;
+  background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%);
+  border: 2px solid #ff4b4b;
+  border-radius: 20px;
+  padding: 16px;
+  color: #fff;
+  box-shadow: 0 0 35px rgba(239, 68, 68, 0.7);
+  animation: strobe-flash 1s infinite alternate;
+}
+
+.emergency-hud-banner.active {
+  display: block;
+}
+
+@keyframes strobe-flash {
+  0% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); transform: scale(1); }
+  100% { box-shadow: 0 0 45px rgba(239, 68, 68, 0.9); transform: scale(1.01); }
+}
+
+.hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.hud-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+}
+
+.hud-badge {
+  background: #fff;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 8px;
+  text-transform: uppercase;
+}
+
+.hud-body {
+  font-size: 13px;
+  line-height: 1.6;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hud-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-hud-map {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  border-radius: 10px;
+  padding: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.btn-hud-finish {
+  flex: 1.5;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: none;
+  color: #fff;
+  border-radius: 10px;
+  padding: 10px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+}
+
+.btn-hud-finish:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================
+   FUTURISTIC PANIC CORE (THE GIANT REACTOR BUTTON)
+   ========================================================== */
+.panic-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0 16px;
+  position: relative;
+}
+
+.reactor-frame {
+  position: relative;
+  width: 270px;
+  height: 270px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Outer Rotating Segmented HUD Rings */
+.hud-ring-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(239, 68, 68, 0.3);
+  animation: hud-rotate-cw 25s linear infinite;
+  pointer-events: none;
+}
+
+.hud-ring-inner {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 1.5px dotted rgba(239, 68, 68, 0.45);
+  animation: hud-rotate-ccw 18s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes hud-rotate-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes hud-rotate-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+/* Pulsing Ambient Radar Rings */
+.ambient-radar {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 2px solid var(--red-core);
+  opacity: 0;
+  animation: ambient-wave 3s infinite;
+  pointer-events: none;
+}
+
+.ambient-radar:nth-child(2) {
+  animation-delay: 1.5s;
+}
+
+@keyframes ambient-wave {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+/* Circular SVG Progress Ring */
+.countdown-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 270px;
+  height: 270px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.countdown-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 8;
+}
+
+.countdown-bar {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 785;
+  stroke-dashoffset: 785;
+  transition: stroke-dashoffset 0.08s linear;
+  filter: drop-shadow(0 0 8px #ffffff);
+}
+
+/* The Core Panic Button */
+.panic-core-btn {
+  width: 228px;
+  height: 228px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  touch-action: none;
+  outline: none;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.panic-core-btn.darurat {
+  background: radial-gradient(circle at 35% 35%, #ff4b4b 0%, #dc2626 50%, #7f1d1d 100%);
+  box-shadow: 
+    0 12px 35px var(--red-glow),
+    inset 0 4px 14px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.panic-core-btn.penting {
+  background: radial-gradient(circle at 35% 35%, #fbbf24 0%, #d97706 50%, #78350f 100%);
+  box-shadow: 
+    0 12px 35px var(--amber-glow),
+    inset 0 4px 14px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.panic-core-btn.biasa {
+  background: radial-gradient(circle at 35% 35%, #60a5fa 0%, #2563eb 50%, #1e3a8a 100%);
+  box-shadow: 
+    0 12px 35px var(--blue-glow),
+    inset 0 4px 14px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.panic-core-btn:active,
+.panic-core-btn.holding {
+  transform: scale(0.92);
+  box-shadow: 
+    0 4px 18px var(--red-glow),
+    inset 0 8px 25px rgba(0, 0, 0, 0.8);
+}
+
+.core-icon svg {
+  width: 54px;
+  height: 54px;
+  fill: #fff;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+.core-title {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.core-subtitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.05em;
+  margin-top: 2px;
+}
+
+.countdown-telemetry {
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==========================================================
+   TACTICAL CONTROLS CARD
+   ========================================================== */
+.tactical-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+.card-heading {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 3-Tier Priority Matrix */
+.priority-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.prio-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 12px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.prio-card .prio-icon {
+  font-size: 18px;
+}
+
+.prio-card .prio-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.prio-card.active.darurat {
+  background: var(--red-bg);
+  border-color: var(--red-core);
+  box-shadow: 0 0 15px var(--red-glow);
+}
+.prio-card.active.darurat .prio-label { color: #fca5a5; }
+
+.prio-card.active.penting {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: var(--amber-core);
+  box-shadow: 0 0 15px var(--amber-glow);
+}
+.prio-card.active.penting .prio-label { color: #fde68a; }
+
+.prio-card.active.biasa {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: var(--blue-core);
+  box-shadow: 0 0 15px var(--blue-glow);
+}
+.prio-card.active.biasa .prio-label { color: #bfdbfe; }
+
+/* Scenario Chips */
+.scenario-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.scenario-chip {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-bright);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.scenario-chip:active { transform: scale(0.96); }
+
+.scenario-chip.active {
+  background: var(--red-bg);
+  border-color: var(--red-core);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 2px 10px var(--red-glow);
+}
+
+/* Custom Message Input */
+.cyber-input {
+  width: 100%;
+  background: rgba(6, 9, 19, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  color: #fff;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: 0.2s;
+  margin-bottom: 14px;
+}
+
+.cyber-input:focus {
+  border-color: var(--blue-neon);
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+}
+
+/* GPS Telemetry Bar */
+.telemetry-gps-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(6, 9, 19, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.gps-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gps-icon-live {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue-neon);
+}
+
+.gps-coords-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-pure);
+}
+
+.gps-accuracy-text {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.btn-gps-sync {
+  background: none;
+  border: none;
+  color: var(--blue-neon);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Home Security Armed Mode Toggle */
+.security-status-widget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(6, 9, 19, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.widget-info h5 {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-pure);
+  letter-spacing: 0.02em;
+}
+
+.widget-info p {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cyber-switch {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 28px;
+}
+
+.cyber-switch input { opacity: 0; width: 0; height: 0; }
+
+.switch-rail {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #1e293b;
+  border-radius: 28px;
+  transition: 0.3s;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.switch-rail:before {
+  position: absolute;
+  content: "";
+  height: 20px;
+  width: 20px;
+  left: 4px;
+  bottom: 3px;
+  background-color: #fff;
+  border-radius: 50%;
+  transition: 0.3s;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+}
+
+input:checked + .switch-rail {
+  background-color: var(--red-core);
+  box-shadow: 0 0 12px var(--red-glow);
+}
+
+input:checked + .switch-rail:before {
+  transform: translateX(22px);
+}
+
+/* ==========================================================
+   LIVE INCIDENT TIMELINE (RIWAYAT REALTIME)
+   ========================================================== */
+.timeline-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+.incident-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.incident-item {
+  background: rgba(6, 9, 19, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: 0.2s;
+}
+
+.incident-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.incident-reporter {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-pure);
+}
+
+.incident-msg {
+  font-size: 12px;
+  color: var(--text-bright);
+}
+
+.incident-time {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.incident-badge {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 8px;
+  text-transform: uppercase;
+}
+
+.incident-badge.proses {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+  animation: radar-ping 1.5s infinite;
+}
+
+.incident-badge.selesai {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+/* ==========================================================
+   SETTINGS & PROFILE MODAL
+   ========================================================== */
+.cyber-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(10px);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.cyber-modal-overlay.active {
+  display: flex;
+}
+
+.cyber-modal {
+  background: #090e1c;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 24px;
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.7);
+  animation: modal-enter 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modal-enter {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modal-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.modal-title-row h3 {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.form-item {
+  margin-bottom: 14px;
+}
+
+.form-item label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.form-control-cyber {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  color: #fff;
+  padding: 12px 14px;
+  font-size: 14px;
+  outline: none;
+  font-family: inherit;
+}
+
+.form-control-cyber:focus {
+  border-color: var(--blue-neon);
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+}
+
+.btn-save-profile {
+  width: 100%;
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-top: 14px;
+  box-shadow: 0 4px 20px var(--red-glow);
+}
+
+.btn-save-profile:active { transform: scale(0.97); }
+
+/* Global Toast */
+.cyber-toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #0f172a;
+  color: #fff;
+  border: 1.5px solid var(--border-neon);
+  padding: 14px 24px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  z-index: 200;
+  opacity: 0;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  max-width: 90%;
+  text-align: center;
+}
+
+.cyber-toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+.cyber-toast.error {
+  border-color: var(--red-core);
+  box-shadow: 0 0 25px var(--red-glow);
+}
+.cyber-toast.success {
+  border-color: var(--green-core);
+  box-shadow: 0 0 25px var(--green-glow);
+}

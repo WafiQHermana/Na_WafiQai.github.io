@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>APB Admin & Satpam · Command Center</title>
+  
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#070a14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="APB Admin">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- Ambient Space Lights -->
+  <div class="ambient-glow glow-top"></div>
+  <div class="ambient-glow glow-bottom"></div>
+  <div class="cyber-grid"></div>
+
+  <!-- ==================== VIEW 1: LOGIN ADMIN & SATPAM ==================== -->
+  <div class="login-wrapper" id="loginSection" style="display: none;">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo-admin">
+          <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4.5l5 2.2v4.3c0 3.7-2.6 7.2-5 8-2.4-.8-5-4.3-5-8V7.7l5-2.2zm0 3.5l-1.3 2.7-3 .4 2.2 2.1-.5 3 2.6-1.4 2.6 1.4-.5-3 2.2-2.1-3-.4L12 9z"/></svg>
+        </div>
+        <h2>APB COMMAND CENTER</h2>
+        <p class="login-subtitle">Otoritas Pos Keamanan & Manajemen Warga</p>
+      </div>
+
+      <form id="adminLoginForm" class="login-form">
+        <div class="form-group">
+          <label for="adminServerUrl">SERVER LOKAL (TANPA INTERNET / LAN)</label>
+          <div class="input-wrap">
+            <span class="input-icon">📡</span>
+            <input type="text" class="cyber-input-field" id="adminServerUrl" placeholder="Contoh: http://10.173.144.177:12212">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="adminSelectPerumahan">PILIH WILAYAH POS</label>
+          <div class="input-wrap">
+            <span class="input-icon">🏘️</span>
+            <select class="cyber-input-field" id="adminSelectPerumahan" required>
+              <option value="malang">Perumahan Malang</option>
+              <option value="pasuruan">Perumahan Pasuruan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="adminPasswordInput">KATA SANDI ADMIN / SATPAM</label>
+          <div class="input-wrap">
+            <span class="input-icon">🔑</span>
+            <input type="password" class="cyber-input-field" id="adminPasswordInput" placeholder="Masukkan PIN / Sandi Admin" required autocomplete="current-password">
+          </div>
+        </div>
+
+        <div class="login-alert" id="adminLoginError" style="display: none;">
+          ⚠️ Kata sandi admin / satpam salah!
+        </div>
+
+        <button type="submit" class="btn-cyber-primary gold" id="btnSubmitAdminLogin">
+          <span>MASUK COMMAND CENTER</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.14 12l-8.29-8.29-1.42 1.42L16.86 11H5v2z"/></svg>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <div class="demo-box gold">
+          <div class="demo-title">🛡️ KREDENSIAL DEFAULT ADMIN:</div>
+          <div>Kata Sandi: <b>admin123</b></div>
+        </div>
+        <p class="login-note">
+          Digunakan khusus oleh Petugas Keamanan, Komandan Regu, dan Pengurus Perumahan.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 2: DASHBOARD COMMAND CENTER ==================== -->
+  <div class="app-wrapper" id="mainSection" style="display: none;">
+    <!-- Top Command Header -->
+    <header class="command-header gold-border">
+      <div class="brand-badge">
+        <div class="brand-icon gold">
+          <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4.5l5 2.2v4.3c0 3.7-2.6 7.2-5 8-2.4-.8-5-4.3-5-8V7.7l5-2.2zm0 3.5l-1.3 2.7-3 .4 2.2 2.1-.5 3 2.6-1.4 2.6 1.4-.5-3 2.2-2.1-3-.4L12 9z"/></svg>
+        </div>
+        <div class="brand-meta">
+          <h1>APB COMMAND CENTER</h1>
+          <div class="system-status">
+            <span class="pulse-dot gold"></span>
+            <span id="connStatusText">POS SIAGA · MONITOR AKTIF</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-tools">
+        <button class="tool-btn" id="btnToggleSound" title="Bungkam Suara Alarm" aria-label="Suara">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="soundIcon">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/>
+          </svg>
+        </button>
+        <button class="tool-btn danger" id="btnLogoutAdmin" title="Keluar dari Command Center" aria-label="Logout">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Admin Pos Satpam Telemetry Card -->
+    <div class="telemetry-card gold">
+      <div class="telemetry-left">
+        <div class="avatar-hud gold">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4.5l5 2.2v4.3c0 3.7-2.6 7.2-5 8-2.4-.8-5-4.3-5-8V7.7l5-2.2z"/></svg>
+        </div>
+        <div class="resident-info">
+          <h2>Pos Komando Satpam</h2>
+          <div class="switch-perumahan-wrap">
+            <span>Wilayah:</span>
+            <div class="select-wrapper-inline">
+              <select id="activePerumahanSelect" class="select-inline-perumahan">
+                <option value="malang">Perumahan Malang</option>
+                <option value="pasuruan">Perumahan Pasuruan</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <span class="role-tag satpam">🛡️ SATPAM / ADMIN</span>
+      </div>
+    </div>
+
+    <!-- Active Emergency Alert HUD Banner (Modern Glowing Strobe Panel) -->
+    <div class="emergency-hud-banner" id="activeSirenBanner">
+      <div class="hud-top-glow"></div>
+      <div class="hud-header">
+        <div class="hud-title">
+          <span class="hud-strobe-icon">🚨</span> PERINGATAN DARURAT SEDANG AKTIF!
+        </div>
+        <span class="hud-badge" id="sirenBadge">DARURAT</span>
+      </div>
+      
+      <div class="hud-details-grid">
+        <div class="hud-detail-item">
+          <span class="hud-label">WILAYAH</span>
+          <span class="hud-value" id="sirenPerumahan">Perumahan Malang</span>
+        </div>
+        <div class="hud-detail-item">
+          <span class="hud-label">PELAPOR</span>
+          <span class="hud-value highlight" id="sirenReporter">-</span>
+        </div>
+        <div class="hud-detail-item full">
+          <span class="hud-label">PESAN INSIDEN</span>
+          <span class="hud-value message-box" id="sirenMessage">"-"</span>
+        </div>
+        <div class="hud-detail-item">
+          <span class="hud-label">WAKTU</span>
+          <span class="hud-value" id="sirenTime">-</span>
+        </div>
+      </div>
+
+      <div class="hud-actions-admin">
+        <a class="btn-hud-action map" id="btnViewMap" href="#" target="_blank" style="display:none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          <span>Buka Navigasi Peta</span>
+        </a>
+        <a class="btn-hud-action wa" id="btnContactWa" href="#" target="_blank" style="display:none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zM12.04 20.13c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31c-.82-1.31-1.26-2.83-1.26-4.38 0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.39-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.15.17-.25.25-.42.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.07-.11-.23-.17-.48-.29z"/></svg>
+          <span>Hubungi Pelapor via WA</span>
+        </a>
+        <button class="btn-hud-action finish" id="btnFinishAlarm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          <span>SELESAI / MATIKAN ALARM</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Alarm Control / Drill Mode for Guards -->
+    <div class="tactical-card">
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot gold"></span>
+          <span>Kontrol Sirine & Pengujian Pos</span>
+        </div>
+        <span class="badge-subtle">SIMULASI / DRILL</span>
+      </div>
+      <div class="drill-actions">
+        <button class="btn-drill-alarm" id="btnTriggerTestAlarm">
+          <span class="drill-icon">🚨</span>
+          <div class="drill-text">
+            <b>UJI COBA SIRINE</b>
+            <small>Bunyikan sirine pos (10s)</small>
+          </div>
+        </button>
+        <button class="btn-drill-off" id="btnQuickStopSiren">
+          <span class="drill-icon">🛑</span>
+          <div class="drill-text">
+            <b>RESET SIRINE</b>
+            <small>Matikan sirine seketika</small>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- PENGATURAN JALUR SERVER & AUTOSYNC (IDENTIK LOKAL <-> FIREBASE CLOUD) -->
+    <div class="tactical-card">
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot blue"></span>
+          <span>Mode Jalur Server &amp; AutoSync (Lokal ↔ Firebase)</span>
+        </div>
+        <span class="badge-subtle blue" id="adminSyncBadge">AUTOSYNC AKTIF</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px" id="adminLineModeGroup">
+        <button type="button" class="btn-cyber-primary" data-set-line="firebase" style="padding:10px 6px;font-size:11px;justify-content:center;opacity:0.65">☁️ FIREBASE</button>
+        <button type="button" class="btn-cyber-primary" data-set-line="websocket" style="padding:10px 6px;font-size:11px;justify-content:center;opacity:0.65">📡 WS LOKAL</button>
+        <button type="button" class="btn-cyber-primary gold" data-set-line="dual" style="padding:10px 6px;font-size:11px;justify-content:center">🛡️ DUAL-LINE</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--text-muted)">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="adminAutoSyncToggle" checked>
+          <span>AutoSync Offline ↔ Cloud</span>
+        </label>
+        <span id="adminOutboxText" style="font-family:monospace;font-size:11px">Antrean: 0</span>
+        <button type="button" id="btnAdminSyncNow" style="background:rgba(59,130,246,0.18);color:#93c5fd;border:1px solid rgba(59,130,246,0.4);border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer">🔄 Sync Sekarang</button>
+      </div>
+    </div>
+
+    <!-- MANAJEMEN AKUN WARGA (CREATE CITIZEN ACCOUNTS) -->
+    <div class="tactical-card">
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot blue"></span>
+          <span>Manajemen Akun Warga (Tambah Warga)</span>
+        </div>
+        <span class="badge-subtle blue">DATABASE FIREBASE</span>
+      </div>
+
+      <form id="formAddUser" class="add-user-form">
+        <div class="form-row">
+          <div class="form-item">
+            <label for="inputUserName">NAMA LENGKAP WARGA</label>
+            <div class="input-inner">
+              <span class="inner-icon">👤</span>
+              <input type="text" class="cyber-input" id="inputUserName" placeholder="Contoh: Siti Aminah" required autocomplete="off">
+            </div>
+          </div>
+          <div class="form-item">
+            <label for="inputUserHouse">NOMOR RUMAH / BLOK</label>
+            <div class="input-inner">
+              <span class="inner-icon">🏠</span>
+              <input type="text" class="cyber-input" id="inputUserHouse" placeholder="Contoh: B-05" required autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-item">
+            <label for="inputUserPhone">NOMOR WHATSAPP / HP</label>
+            <div class="input-inner">
+              <span class="inner-icon">📱</span>
+              <input type="tel" class="cyber-input" id="inputUserPhone" placeholder="Contoh: 081987654321" required autocomplete="off">
+            </div>
+          </div>
+          <div class="form-item">
+            <label for="inputUserPass">KATA SANDI / PIN WARGA</label>
+            <div class="input-inner">
+              <span class="inner-icon">🔒</span>
+              <input type="text" class="cyber-input" id="inputUserPass" placeholder="Contoh: 123" required autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-add-citizen" id="btnAddCitizen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          <span>DAFTARKAN AKUN WARGA KE FIREBASE</span>
+        </button>
+      </form>
+
+      <!-- Daftar Warga Terdaftar (Kotak Scrollable Modern) -->
+      <div class="card-subheading">
+        <div class="subheading-left">
+          <span>Daftar Warga Terdaftar</span>
+          <span class="user-count-chip" id="userCount">0 Warga</span>
+        </div>
+        <button class="btn-refresh-users" id="btnRefreshUsers" title="Segarkan Data Warga">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          <span>Segarkan</span>
+        </button>
+      </div>
+
+      <div class="users-scroll-box" id="usersScrollBox">
+        <div id="usersList" class="users-list-container">
+          <div class="empty-state-card">Memuat data warga dari Firebase...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Incident Feed Card (SCROLLABLE BOX BERBATAS KOTAK) -->
+    <div class="timeline-card">
+      <div class="card-heading">
+        <div class="heading-title">
+          <span class="heading-dot green"></span>
+          <span>Radar Kejadian Lingkungan (Realtime Log)</span>
+        </div>
+        <span class="badge-subtle green">● LIVE STREAM</span>
+      </div>
+      <!-- KOTAK LOG DENGAN BATASAN MAX-HEIGHT DAN BISA DI-SCROLL -->
+      <div class="incident-scroll-box" id="incidentScrollBox">
+        <div class="incident-feed" id="historyList">
+          <div class="empty-state-card">Menghubungkan ke Cloud Database…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM IN-APP CONFIRMATION MODALS ==================== -->
+  <!-- Modal Matikan Alarm (Menggantikan confirm() bawaan browser) -->
+  <div class="cyber-modal-overlay" id="modalFinishAlarm" style="display: none;">
+    <div class="cyber-modal-card">
+      <div class="modal-icon-badge danger">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+      </div>
+      <h3 class="modal-title">Konfirmasi Keamanan Pos</h3>
+      <p class="modal-description">
+        Apakah situasi di lokasi warga sudah benar-benar <b>aman dan tertangani</b>? Sirine darurat di pos dan notifikasi warga akan dinonaktifkan.
+      </p>
+      <div class="modal-button-group">
+        <button type="button" class="btn-modal-cancel" id="btnCancelFinishAlarm">Batal / Tetap Siaga</button>
+        <button type="button" class="btn-modal-confirm emerald" id="btnConfirmFinishAlarm">
+          <span>✅ Ya, Matikan Sirine</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Hapus Akun Warga -->
+  <div class="cyber-modal-overlay" id="modalDeleteCitizen" style="display: none;">
+    <div class="cyber-modal-card">
+      <div class="modal-icon-badge red">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+      </div>
+      <h3 class="modal-title">Hapus Akun Warga</h3>
+      <p class="modal-description">
+        Apakah Anda yakin ingin menghapus akun warga <b id="deleteCitizenTargetName">-</b>? Akun ini tidak akan dapat login lagi ke Aplikasi Warga.
+      </p>
+      <div class="modal-button-group">
+        <button type="button" class="btn-modal-cancel" id="btnCancelDeleteCitizen">Batal</button>
+        <button type="button" class="btn-modal-confirm red" id="btnConfirmDeleteCitizen">
+          <span>🗑️ Hapus Akun</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Keluar / Logout -->
+  <div class="cyber-modal-overlay" id="modalLogoutAdmin" style="display: none;">
+    <div class="cyber-modal-card">
+      <div class="modal-icon-badge slate">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+      </div>
+      <h3 class="modal-title">Keluar Command Center</h3>
+      <p class="modal-description">
+        Anda akan keluar dari sesi Command Center Satpam pada perangkat ini.
+      </p>
+      <div class="modal-button-group">
+        <button type="button" class="btn-modal-cancel" id="btnCancelLogout">Batal</button>
+        <button type="button" class="btn-modal-confirm red" id="btnConfirmLogout">
+          <span>Keluar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cyber Toast Notification -->
+  <div class="cyber-toast" id="toast">Notifikasi Sistem</div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

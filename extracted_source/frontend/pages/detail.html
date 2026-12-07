@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Detail Perumahan · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="perumahan" data-title="Detail Perumahan" data-sub="Informasi, warga, dan riwayat kejadian">
+<main id="content">
+  <div id="head"></div>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-t="riwayat">Riwayat Kejadian</button>
+    <button class="tab" data-t="warga">Warga Terdaftar</button>
+    <button class="tab" data-t="grafik">Grafik</button>
+    <button class="tab" data-t="ws">Konfigurasi Dual-Line (WS &amp; Firebase)</button>
+  </div>
+  <section id="t-riwayat" class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Waktu</th><th>Kode Unik</th><th>Rumah</th><th>Nama</th><th>Pesan</th><th>Prioritas</th><th>Status</th></tr></thead><tbody id="mon"></tbody></table></div></section>
+  <section id="t-warga" class="card" hidden><div class="table-wrap"><table>
+    <thead><tr><th>Nama</th><th>No. Rumah</th><th>Telepon</th><th>Peran</th><th class="right">Mode Keamanan</th></tr></thead><tbody id="usr"></tbody></table></div></section>
+  <section id="t-grafik" hidden class="grid g-eq"></section>
+  <section id="t-ws" class="card" hidden><div class="card-b"></div></section>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  import { api, poll } from "/assets/js/api.js";
+  import { icon, esc, $, $$, badge, fmtTime, toast, donut, stackedBars, COLORS, emptyState } from "/assets/js/ui.js";
+  await boot();
+  const key = new URLSearchParams(location.search).get("key");
+  if (!key) location.replace("/pages/perumahan.html");
+
+  $$(".tab").forEach((t) => t.onclick = () => {
+    $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
+    ["riwayat", "warga", "grafik", "ws"].forEach((n) => $("#t-" + n).hidden = n !== t.dataset.t);
+    if (t.dataset.t === "grafik") loadStats();
+  });
+
+  async function load() {
+    let d;
+    try { d = await api.getPerumahan(key); }
+    catch (e) { $("#head").innerHTML = `<div class="err-box">${esc(e.message)} <a href="/pages/perumahan.html">Kembali</a></div>`; return; }
+    const open = d.monitor.filter((m) => m.status === "proses").length;
+    $("#head").innerHTML = `<div class="page-head"><div><h2>${esc(d.info.nama)}</h2><p>${esc(d.info.lokasi)} · Kontak ${esc(d.info.kontak)}</p></div><span class="sp"></span>
+      <a class="btn" href="/pages/perumahan.html">${icon("left", 16)} Kembali</a></div>
+      <div class="grid g-kpi" style="margin-bottom:20px">
+        <div class="card kpi"><div class="ico">${icon("users", 24)}</div><div><div class="lbl">Warga</div><div class="val">${d.users.length}</div></div></div>
+        <div class="card kpi"><div class="ico amber">${icon("list", 24)}</div><div><div class="lbl">Total Kejadian</div><div class="val">${d.monitor.length}</div></div></div>
+        <div class="card kpi"><div class="ico ${open ? "red" : "green"}">${icon("bell", 24)}</div><div><div class="lbl">Belum Selesai</div><div class="val">${open}</div></div></div></div>`;
+    $("#mon").innerHTML = d.monitor.length ? d.monitor.map((m) => `<tr><td class="nowrap">${esc(fmtTime(m.time))}</td><td class="nowrap"><code>${esc(m.eventId || m.id || "-")}</code></td><td>${esc(m.houseNumber)}</td><td>${esc(m.name)}</td><td>${esc(m.message)}</td><td>${badge(m.priority)}</td><td>${badge(m.status)}</td></tr>`).join("")
+      : `<tr><td colspan="7">${emptyState("Belum ada kejadian tercatat.")}</td></tr>`;
+    $("#usr").innerHTML = d.users.length ? d.users.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.houseNumber)}</td><td>${esc(u.phoneNumber)}</td><td><span class="badge neutral">${esc(u.role)}</span></td>
+      <td class="act"><button class="btn sm" data-m="ARMED" data-h="${esc(u.houseNumber)}">${icon("lock", 14)} Aktifkan</button> <button class="btn sm" data-m="DISARMED" data-h="${esc(u.houseNumber)}">Nonaktifkan</button></td></tr>`).join("")
+      : `<tr><td colspan="5">${emptyState("Belum ada warga terdaftar.", "users")}</td></tr>`;
+    $$("[data-m]").forEach((b) => b.onclick = async () => {
+      try { await api.setMode(key, b.dataset.h, b.dataset.m); toast(`Mode rumah ${b.dataset.h}: ${b.dataset.m}`, "ok"); } catch (e) { toast(e.message, "err"); }
+    });
+    const wsHost = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`;
+    $("#t-ws .card-b").innerHTML = `<p>Gunakan konfigurasi Dual-Line berikut pada firmware ESP32 (<code>PERUMAHAN_KEY</code>) dan aplikasi mobile:</p>
+      <dl class="kv"><dt>Key perumahan</dt><dd><code>${esc(key)}</code></dd>
+      <dt>Line 1 (Firebase RTDB)</dt><dd><code>perumahan/${esc(key)}/monitor/&lt;eventId&gt;</code> &amp; <code>perumahan/${esc(key)}/buzzers/main</code></dd>
+      <dt>Line 2 (WS Aplikasi/Web)</dt><dd><code>${esc(wsHost)}/ws</code></dd>
+      <dt>Line 2 (WS Node ESP32)</dt><dd><code>${esc(wsHost)}/node</code></dd>
+      <dt>Format Kode Unik</dt><dd><code>APB-&lt;epochMs&gt;-&lt;6charHex&gt;</code> (alarm) · <code>FIN-&lt;epochMs&gt;-&lt;6charHex&gt;</code> (reset)</dd></dl>`;
+  }
+  async function loadStats() {
+    try {
+      const s = await api.getStats(key), g = $("#t-grafik");
+      g.innerHTML = `<div class="card"><div class="card-h"><h3>Prioritas</h3></div><div class="card-b" id="g1"></div></div>
+        <div class="card"><div class="card-h"><h3>Status Penanganan</h3></div><div class="card-b" id="g2"></div></div>
+        <div class="card" style="grid-column:1/-1"><div class="card-h"><h3>Kejadian per Warga</h3></div><div class="card-b" id="g3"></div></div>`;
+      donut($("#g1"), ["darurat", "penting", "biasa"].map((k) => ({ label: k, value: s.priority[k], color: COLORS[k] })), "kejadian");
+      donut($("#g2"), ["selesai", "proses"].map((k) => ({ label: k, value: s.status[k], color: COLORS[k] })), "kejadian");
+      stackedBars($("#g3"), s.users, ["darurat", "penting", "biasa"].map((k) => ({ key: k, label: k, color: COLORS[k] })));
+    } catch (e) { toast(e.message, "err"); }
+  }
+  poll(load, 8000);
+</script>
+</body>
+</html>

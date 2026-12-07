@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bgWarga" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#991B1B"/>
+    </linearGradient>
+    <filter id="glowWarga" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  <!-- Background Disc -->
+  <rect width="192" height="192" rx="42" fill="#0A0F1D"/>
+  <circle cx="96" cy="96" r="82" fill="url(#bgWarga)" stroke="#F87171" stroke-width="4"/>
+  <circle cx="96" cy="96" r="72" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2" stroke-dasharray="6 4"/>
+  
+  <!-- House Roof -->
+  <path d="M96 42 L42 84 L50 94 L96 58 L142 94 L150 84 Z" fill="#FFFFFF" filter="url(#glowWarga)"/>
+  <!-- House Body -->
+  <path d="M54 84 L54 144 L138 144 L138 84 L128 84 L128 134 L64 134 L64 84 Z" fill="#FFFFFF"/>
+  
+  <!-- Center Emergency Bell / Alert Core -->
+  <path d="M96 76 C87 76 80 83 80 92 L80 110 L74 116 L74 120 L118 120 L118 116 L112 110 L112 92 C112 83 105 76 96 76 Z" fill="#FEF08A"/>
+  <circle cx="96" cy="126" r="5" fill="#FEF08A"/>
+</svg>

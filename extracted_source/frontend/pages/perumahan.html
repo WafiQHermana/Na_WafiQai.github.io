@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Data Perumahan · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="perumahan" data-title="Data Perumahan" data-sub="Kelola perumahan yang terhubung ke sistem keamanan">
+<main id="content">
+  <div class="toolbar">
+    <div class="search"><span id="sIco"></span><input id="q" type="search" placeholder="Cari nama, kontak, atau lokasi…"></div>
+    <span class="sp"></span>
+    <button class="btn primary" id="btnAdd"></button>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Perumahan</th><th>Lokasi</th><th>Kontak</th><th>Key</th><th class="right">Aksi</th></tr></thead>
+      <tbody id="body"><tr><td colspan="5"><div class="skeleton" style="height:120px"></div></td></tr></tbody></table></div>
+    <div class="pager" id="pager"></div>
+  </div>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  import { api, debounce } from "/assets/js/api.js";
+  import { icon, esc, $, $$, modal, confirmBox, pager, toast, emptyState } from "/assets/js/ui.js";
+  await boot();
+  $("#sIco").innerHTML = icon("search", 16);
+  $("#btnAdd").innerHTML = icon("plus", 16) + " Tambah Perumahan";
+  let page = 1;
+
+  async function load() {
+    try {
+      const r = await api.listPerumahan({ q: $("#q").value.trim(), page, limit: 8 });
+      page = r.page;
+      $("#body").innerHTML = r.items.length ? r.items.map((p) => `<tr>
+        <td><a href="/pages/detail.html?key=${encodeURIComponent(p.key)}"><b>${esc(p.nama)}</b></a></td><td>${esc(p.lokasi)}</td><td>${esc(p.kontak)}</td>
+        <td><code>${esc(p.key)}</code></td>
+        <td class="act"><a class="btn sm" href="/pages/detail.html?key=${encodeURIComponent(p.key)}">Detail</a>
+          <button class="btn sm icon" data-edit="${esc(p.key)}" title="Ubah">${icon("edit", 15)}</button>
+          <button class="btn sm icon danger" data-del="${esc(p.key)}" title="Hapus">${icon("trash", 15)}</button></td></tr>`).join("")
+        : `<tr><td colspan="5">${emptyState("Belum ada perumahan. Klik “Tambah Perumahan”.", "home")}</td></tr>`;
+      pager($("#pager"), r, (n) => { page = n; load(); });
+      $$("[data-edit]").forEach((b) => b.onclick = () => form(r.items.find((x) => x.key === b.dataset.edit)));
+      $$("[data-del]").forEach((b) => b.onclick = () => del(r.items.find((x) => x.key === b.dataset.del)));
+    } catch (e) { $("#body").innerHTML = `<tr><td colspan="5"><div class="err-box">${esc(e.message)}</div></td></tr>`; }
+  }
+
+  function form(item) {
+    const edit = Boolean(item);
+    modal({
+      title: edit ? "Ubah Perumahan" : "Tambah Perumahan",
+      body: `<div class="field"><label>Nama Perumahan</label><input id="fNama" maxlength="100" value="${esc(item?.nama || "")}"></div>
+             <div class="field"><label>Lokasi / Alamat</label><input id="fLok" maxlength="200" value="${esc(item?.lokasi || "")}"></div>
+             <div class="field"><label>Kontak (telepon pos satpam)</label><input id="fKon" maxlength="40" value="${esc(item?.kontak || "")}"></div>
+             ${edit ? "" : '<p class="muted small">Key perumahan dibuat otomatis dari nama (huruf kecil, spasi menjadi garis bawah) untuk jalur Firebase &amp; WebSocket.</p>'}`,
+      onOk: async () => {
+        const d = { nama: $("#fNama").value.trim(), lokasi: $("#fLok").value.trim(), kontak: $("#fKon").value.trim() };
+        if (!d.nama || !d.lokasi || !d.kontak) { toast("Semua kolom wajib diisi.", "err"); return false; }
+        try { edit ? await api.updatePerumahan(item.key, d) : await api.createPerumahan(d); toast("Data tersimpan.", "ok"); load(); }
+        catch (e) { toast(e.message, "err"); return false; }
+      },
+    });
+  }
+  async function del(p) {
+    if (!(await confirmBox(`Hapus perumahan <b>${esc(p.nama)}</b> beserta seluruh pengguna & riwayatnya? Tindakan ini tidak dapat dibatalkan.`, { danger: true, okText: "Hapus" }))) return;
+    try { await api.deletePerumahan(p.key); toast("Perumahan dihapus.", "ok"); load(); } catch (e) { toast(e.message, "err"); }
+  }
+  $("#btnAdd").onclick = () => form(null);
+  $("#q").addEventListener("input", debounce(() => { page = 1; load(); }, 300));
+  load();
+</script>
+</body>
+</html>

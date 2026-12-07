@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Login Admin · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="ready">
+<div class="login-bg">
+  <section class="login-art">
+    <div style="display:flex;align-items:center;gap:12px"><img src="/assets/img/logo.svg" width="44" alt=""><b style="font-size:17px;letter-spacing:.4px">APB Command Center</b></div>
+    <h1>Panel Administrator</h1>
+    <p>Pusat kendali sistem keamanan perumahan: kelola perumahan, pengguna, alarm, dan akses admin.</p>
+    <ul id="feat"></ul>
+  </section>
+  <section class="login-form">
+    <div class="login-box">
+      <img src="/assets/img/logo.svg" alt="">
+      <h2>Login Admin</h2>
+      <p class="muted">Khusus akun Google administrator yang sudah disetujui owner.</p>
+      <div class="err-box" id="err" hidden style="margin-top:16px;text-align:left"></div>
+      <p class="small" id="userLink" hidden style="margin:10px 0 0"><a href="/user.html"><b>Buka dashboard user →</b></a></p>
+      <button class="btn primary" id="btnGoogle">Masuk dengan Google</button>
+      <p class="muted small" style="margin-top:22px">Bukan admin? <a href="/login.html"><b>Masuk sebagai user</b></a><br>
+        Petugas di Pos (jaringan VLAN 20) tidak perlu login: buka alamat IP server lokal secara langsung.</p>
+    </div>
+  </section>
+</div>
+<script type="module">
+  import { icon } from "/assets/js/ui.js";
+  import { particles } from "/assets/js/particles.js";
+  import { api, detectLocal, waitForUser, signIn, signOutAll } from "/assets/js/api.js";
+  const $ = (id) => document.getElementById(id);
+  particles(document.querySelector(".login-art"));
+  $("feat").innerHTML = [["siren", "Kontrol alarm dan peringatan real-time"], ["home", "Kelola perumahan dan pengguna"], ["lock", "Kelola akses admin"], ["chart", "Statistik dan grafik per perumahan"]]
+    .map(([i, t]) => `<li>${icon(i, 20)}<span>${t}</span></li>`).join("");
+
+  function show(m) { const b = $("err"); b.textContent = m; b.hidden = !m; }
+
+  // fromClick = true bila user baru saja menekan tombol login (hanya saat itu permintaan akses admin diajukan)
+  async function enter(fromClick) {
+    try { await api.me(); location.replace("/"); }
+    catch (e) {
+      if (e.status !== 403) { await signOutAll(); return show(e.message); }
+      $("userLink").hidden = false;
+      if (!fromClick) return show("Akun ini belum menjadi admin. Klik “Masuk dengan Google” untuk mengajukan akses admin, atau buka dashboard user.");
+      let msg = "Akun ini belum menjadi admin.";
+      try {
+        const r = await api.requestAccess();
+        if (r && r.status === "admin") return location.replace("/");
+        msg += " Permintaan akses admin sudah dikirim ke owner. Sementara itu Anda tetap bisa memakai dashboard user.";
+      } catch (_) { /* abaikan */ }
+      show(msg);
+    }
+  }
+
+  if (await detectLocal()) location.replace("/");
+  else if (await waitForUser()) enter(false);
+
+  $("btnGoogle").onclick = async () => {
+    show(""); $("btnGoogle").disabled = true;
+    try { await signIn(); await enter(true); }
+    catch (e) {
+      const c = e && e.code;
+      show(c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" ? "Login dibatalkan."
+        : c === "auth/unauthorized-domain" ? "Domain ini belum didaftarkan di Firebase Authentication (Authorized domains)."
+        : c === "auth/popup-blocked" ? "Popup diblokir browser. Izinkan popup lalu coba lagi."
+        : "Login gagal. Pastikan perangkat terhubung ke internet.");
+    } finally { $("btnGoogle").disabled = false; }
+  };
+</script>
+</body>
+</html>

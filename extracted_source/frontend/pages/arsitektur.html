@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Arsitektur & Alur · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="arsitektur" data-title="Arsitektur & Alur Sistem" data-sub="Arsitektur Dual-Line Input (Firebase RTDB + WebSocket) dengan Anti-Collision Unique Event ID">
+<main id="content">
+
+  <div class="card" style="margin-bottom:18px"><div class="card-h"><h3>Topologi Jaringan Dual-Line (Firebase + WebSocket)</h3></div><div class="card-b">
+    <svg class="diagram" viewBox="0 0 980 440" fill="#172033" role="img" aria-label="Topologi jaringan sistem Dual-Line">
+      <defs>
+        <marker id="aG" markerWidth="9" markerHeight="9" refX="8" refY="4.500" orient="auto"><path d="M0 0L9 4.500L0 9z" fill="#15803d"/></marker>
+        <marker id="aB" markerWidth="9" markerHeight="9" refX="8" refY="4.500" orient="auto"><path d="M0 0L9 4.500L0 9z" fill="#1d4ed8"/></marker>
+        <marker id="aR" markerWidth="9" markerHeight="9" refX="8" refY="4.500" orient="auto"><path d="M0 0L9 4.500L0 9z" fill="#c62828"/></marker>
+      </defs>
+      <!-- VLAN 10 -->
+      <rect x="10" y="60" width="250" height="330" rx="14" fill="#f4f7fc" stroke="#c9d6ec"/>
+      <text x="135" y="86" text-anchor="middle" font-weight="700" fill="#13315c">SISI WARGA · CLIENT</text>
+      <text x="135" y="104" text-anchor="middle" font-size="11" fill="#64748b">Dual-Line Sender + Event ID</text>
+      <rect x="35" y="125" width="200" height="104" rx="10" fill="#fff" stroke="#c9d6ec"/>
+      <text x="135" y="150" text-anchor="middle" font-weight="700">ESP32 Warga</text>
+      <text x="135" y="172" text-anchor="middle" font-size="12" fill="#64748b">MQ-2 (gas/asap)</text>
+      <text x="135" y="190" text-anchor="middle" font-size="12" fill="#64748b">MC-38 (pintu, mode ARMED)</text>
+      <text x="135" y="208" text-anchor="middle" font-size="12" fill="#64748b">WebSocket /node + Event ID</text>
+      <rect x="35" y="262" width="200" height="104" rx="10" fill="#fff" stroke="#c9d6ec"/>
+      <text x="135" y="290" text-anchor="middle" font-weight="700">Aplikasi HP Warga</text>
+      <text x="135" y="312" text-anchor="middle" font-size="12" fill="#64748b">Generate APB-&lt;ts&gt;-&lt;hex&gt;</text>
+      <text x="135" y="330" text-anchor="middle" font-size="12" fill="#64748b">Line 1: Firebase RTDB</text>
+      <text x="135" y="348" text-anchor="middle" font-size="12" fill="#64748b">Line 2: WebSocket /ws</text>
+      <!-- Router / Dual-Line -->
+      <rect x="350" y="150" width="210" height="130" rx="14" fill="#0b2545"/>
+      <text x="455" y="185" text-anchor="middle" font-weight="700" fill="#fff" font-size="15">Anti-Collision Gate</text>
+      <text x="455" y="209" text-anchor="middle" font-size="12" fill="#b9c8df">Line 1: Firebase Stream</text>
+      <text x="455" y="229" text-anchor="middle" font-size="12" fill="#b9c8df">Line 2: WebSocket :12212</text>
+      <text x="455" y="249" text-anchor="middle" font-size="12" fill="#86efac">Dedup Kode Unik (Idempoten)</text>
+      <!-- VLAN 20 -->
+      <rect x="650" y="60" width="320" height="330" rx="14" fill="#f4f7fc" stroke="#c9d6ec"/>
+      <text x="810" y="86" text-anchor="middle" font-weight="700" fill="#13315c">POS SATPAM &amp; SERVER</text>
+      <text x="810" y="104" text-anchor="middle" font-size="11" fill="#64748b">Unified Node.js :12212</text>
+      <rect x="675" y="118" width="270" height="100" rx="10" fill="#fff" stroke="#1d4ed8" stroke-width="1.500"/>
+      <text x="810" y="143" text-anchor="middle" font-weight="700" fill="#1d4ed8">APB Unified Server (:12212)</text>
+      <text x="810" y="165" text-anchor="middle" font-size="12" fill="#64748b">Express HTTP + Dashboard</text>
+      <text x="810" y="183" text-anchor="middle" font-size="12" fill="#64748b">WebSocket Hub (/ws &amp; /node)</text>
+      <text x="810" y="201" text-anchor="middle" font-size="12" fill="#64748b">AlertEngine + SeenEvents Dedup</text>
+      <rect x="675" y="238" width="270" height="62" rx="10" fill="#fff" stroke="#c9d6ec"/>
+      <text x="810" y="264" text-anchor="middle" font-weight="700">ESP32 Pos Satpam</text>
+      <text x="810" y="284" text-anchor="middle" font-size="12" fill="#64748b">WS /node + Firebase Stream (Dedup)</text>
+      <rect x="675" y="316" width="270" height="62" rx="10" fill="#fff" stroke="#c9d6ec"/>
+      <text x="810" y="342" text-anchor="middle" font-weight="700">Dashboard &amp; HP Satpam</text>
+      <text x="810" y="362" text-anchor="middle" font-size="12" fill="#64748b">Monitor Real-Time Tanpa Duplikat</text>
+      <!-- Cloud -->
+      <rect x="350" y="8" width="210" height="62" rx="12" fill="#e8efff" stroke="#9db8f5"/>
+      <text x="455" y="34" text-anchor="middle" font-weight="700" fill="#1d4ed8">Line 1 · Cloud Firebase</text>
+      <text x="455" y="54" text-anchor="middle" font-size="12" fill="#475569">RTDB · FCM · Telegram</text>
+      <!-- Garis -->
+      <path d="M235 177 L350 200" stroke="#15803d" stroke-width="2.500" marker-end="url(#aG)" fill="none"/>
+      <path d="M235 314 L350 245" stroke="#15803d" stroke-width="2.500" marker-end="url(#aG)" fill="none"/>
+      <text x="255" y="232" font-size="11" fill="#15803d" font-weight="700">WS :12212</text><text x="255" y="246" font-size="11" fill="#15803d" font-weight="700">+ EventID</text>
+      <path d="M560 205 L675 170" stroke="#15803d" stroke-width="2.500" marker-end="url(#aG)" fill="none"/>
+      <path d="M455 150 L455 72" stroke="#1d4ed8" stroke-width="2.500" marker-end="url(#aB)" fill="none"/>
+      <text x="466" y="116" font-size="11" fill="#1d4ed8" font-weight="700">Firebase Sync</text>
+      <path d="M675 268 L560 255" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+      <path d="M810 218 L810 238" stroke="#1d4ed8" stroke-width="2.500" marker-end="url(#aB)" fill="none"/>
+      <text x="822" y="232" font-size="11" fill="#1d4ed8" font-weight="700">WS JSON + ID</text>
+      <path d="M135 398 Q455 440 675 372" stroke="#c62828" stroke-width="2.500" stroke-dasharray="7 5" marker-end="url(#aR)" fill="none"/>
+      <text x="455" y="428" text-anchor="middle" font-size="12" fill="#c62828" font-weight="700">Kode EventId Kembar (Line 1 + Line 2) : DIBLOKIR OTOMATIS (0 Input Double)</text>
+    </svg>
+    <p class="muted small" style="margin:10px 0 0">Garis hijau: jalur WebSocket lokal berkecepatan tinggi. Garis biru: jalur cloud Firebase RTDB. Garis merah putus-putus: paket kembar yang diabaikan oleh Anti-Collision Guard.</p>
+  </div></div>
+
+  <div class="grid g-eq">
+    <div class="card"><div class="card-h"><h3>Alur 1 · Pembuatan Kode Unik Anti-Collision</h3></div><div class="card-b steps">
+      <div class="step"><div><b>Satu kejadian = satu kode unik</b><br><span class="muted">Pengirim membuat kode <code>APB-&lt;13digit_epochMs&gt;-&lt;6charHex&gt;</code> (contoh: <code>APB-1796202500123-8F3C2A</code>) tepat satu kali saat tombol ditekan.</span></div></div>
+      <div class="step branch"><div><b>Pengiriman Dual-Line paralel</b><br><span class="tag y">Line 1</span> Ditulis langsung ke <code>perumahan/&lt;key&gt;/monitor/&lt;eventId&gt;</code> di Firebase RTDB<br><span class="tag y">Line 2</span> Dikirim via WebSocket <code>/ws</code> atau <code>/node</code> dengan field <code>eventId</code> yang sama persis</div></div>
+      <div class="step"><div><b>Deduplikasi Idempoten di Server &amp; Klien</b><br><span class="muted">Jalur mana pun yang tiba lebih dulu langsung dieksekusi; jalur kedua dengan <code>eventId</code> yang sama dikenali di tabel <code>seenEvents</code> dan diabaikan tanpa membuat entri atau bunyi ganda.</span></div></div>
+    </div></div>
+
+    <div class="card"><div class="card-h"><h3>Alur 2 · Peringatan Darurat &amp; Reset</h3></div><div class="card-b steps">
+      <div class="step branch"><div><b>Sumber trigger</b><br><span class="tag b">A</span> Warga menahan tombol panik 1.5 detik di aplikasi HP<br><span class="tag b">B</span> ESP32 membaca sensor MQ-2, MC-38 (mode ARMED), atau tombol fisik</div></div>
+      <div class="step"><div><b>Transmisi Dual-Line</b> berjalan serentak lewat WebSocket lokal dan Firebase Cloud</div></div>
+      <div class="step branch"><div><b>Ketahanan Koneksi</b><br><span class="tag y">Online</span> Line 1 (Firebase) + Line 2 (WebSocket) + Telegram aktif semua<br><span class="tag n">Offline</span> Line 2 (WebSocket LAN) tetap menyalakan sirine Pos tanpa internet</div></div>
+      <div class="step"><div><b>Satpam menangani lokasi</b> lalu menekan tombol “Selesai” yang menghasilkan kode <code>FIN-&lt;epochMs&gt;-&lt;hex&gt;</code></div></div>
+      <div class="step"><div><b>Reset serentak bebas tabrakan</b> → Sirine Pos, aplikasi HP, dan dashboard kembali <b>SIAGA</b></div></div>
+    </div></div>
+  </div>
+
+  <div class="grid g-eq" style="margin-top:18px">
+    <div class="card"><div class="card-h"><h3>Perangkat &amp; Sensor</h3></div><div class="card-b flush table-wrap"><table>
+      <thead><tr><th>Perangkat</th><th>Fungsi</th><th>Prioritas</th></tr></thead><tbody>
+      <tr><td><b>MQ-2</b></td><td>Deteksi gas / asap (analog, ambang kalibrasi)</td><td><span class="badge darurat">Darurat</span></td></tr>
+      <tr><td><b>MC-38</b></td><td>Reed switch pintu/jendela; aktif saat mode ARMED</td><td><span class="badge penting">Penting</span></td></tr>
+      <tr><td><b>Push Button</b></td><td>Panik fisik pada node rumah</td><td><span class="badge darurat">Darurat</span></td></tr>
+      <tr><td><b>Aplikasi Mobile</b></td><td>Dual-Line (Firebase + WebSocket) dengan GPS &amp; kode unik <code>eventId</code></td><td><span class="badge darurat">Darurat</span></td></tr>
+      <tr><td><b>ESP32 Pos Satpam</b></td><td>Relay sirine, strobo, OLED &amp; DFPlayer via WebSocket <code>/node</code> + Firebase</td><td>-</td></tr></tbody></table></div></div>
+
+    <div class="card"><div class="card-h"><h3>Protokol Pesan WebSocket (Port 12212)</h3></div><div class="card-b flush table-wrap"><table>
+      <thead><tr><th>Endpoint / Tipe</th><th>Arah</th><th>Payload JSON</th></tr></thead><tbody>
+      <tr><td><code>/ws · panic</code></td><td>HP Warga → Server</td><td><code>{ type:"panic", eventId, key, name, houseNumber, priority }</code></td></tr>
+      <tr><td><code>/node · sensor</code></td><td>ESP32 → Server</td><td><code>{ type:"sensor", eventId, key, house, sensor }</code></td></tr>
+      <tr><td><code>/ws &amp; /node · alarm</code></td><td>Server → Pos/HP/Web</td><td><code>{ type:"alarm", state:"ON|OFF", eventId, key, ... }</code></td></tr>
+      <tr><td><code>/ws · finish</code></td><td>Satpam/Web → Server</td><td><code>{ type:"finish", actionId, key, by }</code></td></tr>
+      <tr><td><code>/ws · mode</code></td><td>HP/Web → Server/ESP32</td><td><code>{ type:"mode", key, house, mode:"ARMED|DISARMED" }</code></td></tr>
+      <tr><td><code>/ws &amp; /node · hello</code></td><td>Semua Klien → Server</td><td><code>{ type:"hello", role, key, id }</code></td></tr></tbody></table></div></div>
+  </div>
+
+  <div class="grid g-eq" style="margin-top:18px">
+    <div class="card"><div class="card-h"><h3>Perbandingan Dual-Line Input</h3></div><div class="card-b flush table-wrap"><table>
+      <thead><tr><th>Jalur</th><th>Keunggulan</th><th>Anti-Tabrakan</th></tr></thead><tbody>
+      <tr><td><b>Line 1 · Firebase RTDB</b></td><td>Tembus jaringan seluler / luar LAN, tersimpan permanen di cloud</td><td>Key node memakai <code>monitor/&lt;eventId&gt;</code></td></tr>
+      <tr><td><b>Line 2 · WebSocket</b></td><td>Latensi milidetik di Wi-Fi lokal, tetap jalan walau internet mati</td><td>Dicek di memori + disk <code>seenEvents</code></td></tr>
+      <tr><td><b>REST Fallback</b></td><td>Cadangan otomatis bila soket sedang reconnect</td><td>Mengirim <code>eventId</code> yang sama</td></tr></tbody></table></div></div>
+
+    <div class="card"><div class="card-h"><h3>Teknologi &amp; Keamanan Berlapis</h3></div><div class="card-b">
+      <dl class="kv"><dt>Backend</dt><dd>Node.js, Express, Native WebSocket Hub (<code>ws</code>) tanpa MQTT</dd><dt>Database</dt><dd>Firebase Realtime Database (Line 1 Listener &amp; Storage)</dd>
+      <dt>Anti-Collision</dt><dd>Kode unik kronologis <code>APB-&lt;epochMs&gt;-&lt;hex6&gt;</code> &amp; <code>FIN-&lt;epochMs&gt;-&lt;hex6&gt;</code></dd>
+      <dt>Notifikasi</dt><dd>WebSocket Broadcast instan, Firebase Cloud Messaging, Telegram Bot API</dd>
+      <dt>Perangkat</dt><dd>ESP32 Dual-Line (WebSocket <code>/node</code> + Firebase Stream)</dd>
+      <dt>Ketahanan</dt><dd>Hibrida penuh: tetap berfungsi offline lewat WebSocket lokal dan bebas duplikasi saat online</dd></dl></div></div>
+  </div>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  await boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+RefDes,Komponen,Nilai / Tipe,Footprint,Jumlah,Fungsi pada Pos Satpam
+U1,Mikrokontroler Utama,ESP32 DevKit V1 (30-Pin),Socket Female Header 2x15 (P2.54mm),1,Otak pemroses WiFi + Firebase Stream + HTTP + WebSocket
+J_TFT,Layar IPS TFT,ST7789 1.3 inch 240x240 (GMT130 7-Pin),Female Header 1x7 (P2.54mm),1,Penampil Multi-Alarm Carousel (Rumah & Perumahan Darurat)
+K1,Relay Utama,Songle SRD-05VDC-SL-C (5V SPDT 10A),Relay THT Form-C 5-Pin,1,Saklar kontak lampu darurat / sirine pos (GPIO26)
+BZ1,Buzzer Alarm,Passive Piezo Buzzer 5V (12mm),Buzzer THT D12mm P7.6mm,1,Indikator suara 4 pola nada darurat (GPIO13 PWM 2500Hz)
+Q1;Q2,Transistor Driver,S8050 atau 2N2222 (NPN),TO-92-3 Inline,2,Penguat arus koil Relay K1 & Buzzer BZ1 agar GPIO ESP32 aman
+R1;R2,Resistor Basis,1 kOhm (1/4W 5%),Axial THT P7.62mm,2,Pembatas arus basis transistor Q1 (Buzzer) & Q2 (Relay)
+R3;R4,Resistor LED,470 Ohm - 1 kOhm (1/4W),Axial THT P7.62mm,2,Pembatas arus LED Status (GPIO2) & LED Power 5V
+D1,Dioda Flyback Relay,1N4007 (1A 1000V),DO-41 Axial THT,1,Meredam tegangan balik induktif saat koil Relay K1 mati
+D2,Dioda Proteksi Input,1N5819 Schottky (1A 40V),DO-41 Axial THT,1,Proteksi polaritas terbalik pada suplai input 5V DC
+C1,Kapasitor Bulk,470 uF / 16V Elektrolit,Radial THT D8mm P3.5mm,1,Mencegah ESP32 brownout/reset saat WiFi TX & Relay aktif
+C2;C3,Kapasitor Decoupling,100 nF (0.1 uF) Keramik,Disc THT P5.0mm,2,Filter noise frekuensi tinggi pada rel 5V dan 3.3V layar TFT
+J_PWR,Terminal Power,KF301-2P Screw Terminal,Terminal Block 2-Pin P5.08mm,1,Input adaptor DC 5V 2A (GND & +5V)
+J_LOAD,Terminal Sirine/Lampu,KF301-3P Screw Terminal,Terminal Block 3-Pin P5.08mm,1,Output kontak Relay (NO / COM / NC) ke Sirine 12V atau Lampu 220V
+SW1,Tombol Fisik Pos,Tactile Push Button 6x6mm,SW_PUSH_6mm THT,1,Tombol fisik opsional Reset/Acknowledge di meja satpam (GPIO32)
+D_STAT;D_PWR,LED Indikator,LED 5mm (Biru & Hijau),LED D5.0mm THT,2,Indikator koneksi sistem (GPIO2) dan indikator suplai 5V
+J_EXP,Header Ekspansi,Pin Header 1x4 Male,PinHeader 1x4 P2.54mm,1,Cadangan channel kedua Strobo (GPIO27) + GPIO22 + 5V + GND

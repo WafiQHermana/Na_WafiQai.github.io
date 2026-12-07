@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Musik · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="musik" data-title="Musik" data-sub="Putar lagu dari Spotify selama berjaga">
+<main id="content">
+  <div class="card" style="max-width:820px">
+    <div class="card-h"><h3>Spotify</h3><span class="sp"></span><span class="muted small">Didukung oleh Spotify</span></div>
+    <div class="card-b" id="musicBody"><div class="muted small">Memeriksa layanan musik…</div></div>
+  </div>
+</main>
+<script type="module">
+  import { boot } from "/assets/js/layout.js";
+  import { api } from "/assets/js/api.js";
+  import { mountMusic } from "/assets/js/music.js";
+  import { completeLogin } from "/assets/js/spotify-player.js";
+  import { esc, $, emptyState, toast } from "/assets/js/ui.js";
+  await boot();
+  try {
+    const me = await api.userMe();
+    if (me.music) {
+      // Kembali dari halaman izin Spotify (?code=...) -> tukar menjadi token
+      try { if (await completeLogin(me.musicClientId)) toast("Spotify terhubung. Pilih lagu untuk diputar penuh.", "ok"); }
+      catch (e) { toast(e.message, "err"); }
+      mountMusic($("#musicBody"), { clientId: me.musicClientId });
+    }
+    else $("#musicBody").innerHTML = emptyState("Fitur musik belum diaktifkan. Isi SPOTIFY_CLIENT_ID dan SPOTIFY_CLIENT_SECRET di file .env server, lalu restart.", "music");
+  } catch (e) { $("#musicBody").innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
+</script>
+</body>
+</html>

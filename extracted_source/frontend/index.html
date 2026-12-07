@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Beranda · APB Command Center</title>
+  <link rel="icon" href="/assets/img/logo.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-page="beranda" data-title="Beranda Monitoring" data-sub="Monitoring keamanan real-time dengan 3 opsi pemilihan jalur (Firebase / WebSocket Lokal / Dual-Line)">
+<main id="content">
+  <section class="hero" id="hero"></section>
+
+  <div class="grid g-kpi" style="margin:18px 0" id="kpis"></div>
+
+  <!-- Panel Pemilih 3 Opsi Jalur Monitoring + Setting Server via Firebase & AutoSync 3-Arah -->
+  <section class="card" style="margin-bottom:18px">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Pengaturan Jalur Server (Lokal ↔ Firebase Cloud) &amp; Auto-Sync 3-Arah</h3>
+      <span class="sp"></span>
+      <span class="chip info" id="activeLineBadge">Memuat mode…</span>
+    </div>
+    <div class="card-b">
+      <div class="line-mode-grid" id="lineModeSelector"></div>
+
+      <!-- Bar Kontrol AutoSync (Offline <-> Online <-> Cloud) & Sinkronisasi Firebase server_settings/config -->
+      <div id="syncControlPanel" style="margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:#f7faff;display:grid;gap:12px"></div>
+
+      <p class="muted small" style="margin:10px 0 0" id="lineModeHint">
+        Konsep identik dua arah: Pengaturan di atas tersimpan di <b>Server Lokal</b> sekaligus tersinkron ke <b>Firebase (<code>server_settings/config</code>)</b>. Bila diubah dari Firebase/HP Admin saat di luar jaringan, server lokal otomatis menyesuaikan.
+      </p>
+    </div>
+  </section>
+
+  <div class="grid g-2">
+    <div class="grid" style="align-content:start">
+      <div class="card" id="alarmCard"></div>
+      <div class="card">
+        <div class="card-h"><h3>Riwayat Alarm &amp; Mode Terbaru (Kode Unik Anti-Collision)</h3><span class="sp"></span>
+          <button class="btn sm" id="btnLog">Muat ulang</button></div>
+        <div class="card-b flush table-wrap"><table>
+          <thead><tr><th>Waktu</th><th>Kode Unik</th><th>Kejadian</th><th>Perumahan</th><th>Rumah</th><th>Prioritas</th><th>Jalur / Detail</th></tr></thead>
+          <tbody id="logBody"><tr><td colspan="7" class="muted">Memuat…</td></tr></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="card-h"><h3>Status Jalur Input &amp; Output Saat Ini</h3><span class="sp"></span><span class="chip" id="modeChip"></span></div>
+        <div class="card-b"><div class="path" id="path"></div>
+          <p class="muted small" style="margin:12px 0 0" id="pathNote">Status aktif/nonaktif masing-masing jalur mengikuti opsi mode line yang Anda pilih di atas.</p></div></div>
+
+      <div class="card"><div class="card-h"><h3>Heartbeat Ping 15s (Warga ↔ Satpam) &amp; Node ESP32</h3></div>
+        <div class="card-b flush" id="devices"></div></div>
+
+      <div class="card"><div class="card-h"><h3>Uji Coba Alarm &amp; Watchdog Fisik 15s</h3></div>
+        <div class="card-b">
+          <p class="muted small">Memicu alarm dengan kode unik <code>APB-&lt;timestamp&gt;-&lt;hex&gt;</code> atau menguji deteksi kabel/ESP32 Warga putus ping 15 detik.</p>
+          <div class="field"><label>Perumahan</label><select id="testKey"></select></div>
+          <div class="field"><label>Prioritas</label><select id="testPrio"><option value="darurat">Darurat</option><option value="penting">Penting</option><option value="biasa">Biasa</option></select></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn danger" id="btnTest">Picu Alarm Uji</button>
+            <button class="btn" id="btnSimWatchdog" title="Simulasikan ESP32 Warga berhenti membalas ping selama 15 detik">Simulasi Putus Ping ESP32 (15s)</button>
+          </div>
+        </div></div>
+    </div>
+  </div>
+</main>
+<script type="module">
+  import { boot, onSystem, LINE_MODE_META } from "/assets/js/layout.js";
+  import { api, generateEventId, poll, onPageLeave } from "/assets/js/api.js";
+  import { icon, esc, $, $$, badge, toast, confirmBox, fmtUptime, emptyState } from "/assets/js/ui.js";
+  await boot();
+
+  const kpi = (ic, cls, lbl, val, sm) => `<div class="card kpi"><div class="ico ${cls}">${icon(ic, 24)}</div><div><div class="lbl">${lbl}</div><div class="val ${sm ? "sm" : ""}">${val}</div></div></div>`;
+  let sys = null, sum = null, switchingMode = false;
+
+  const OPTIONS = [
+    {
+      id: "firebase",
+      num: "Opsi 1 · Cloud Line",
+      title: "Firebase Sendiri",
+      ico: "cloud",
+      desc: "Menggunakan Firebase Realtime Database saja sebagai line input & output. Jalur WebSocket lokal dinonaktifkan.",
+      tagOk: "Line 1 Aktif · WS Off",
+    },
+    {
+      id: "websocket",
+      num: "Opsi 2 · Local Line",
+      title: "Lokal via WebSocket",
+      ico: "router",
+      desc: "Menggunakan jaringan lokal via WebSocket (/ws & /node) saja. Berjalan mandiri tanpa internet maupun Firebase.",
+      tagOk: "Line 2 Aktif · Firebase Off",
+    },
+    {
+      id: "dual",
+      num: "Opsi 3 · Hybrid Redundant",
+      title: "Keduanya Bersamaan (Dual-Line)",
+      ico: "shield",
+      desc: "Firebase + WebSocket berjalan serentak. Dilengkapi Kode Unik Anti-Collision agar tidak terjadi input double.",
+      tagOk: "Line 1 + Line 2 + Anti-Collision",
+    },
+  ];
+
+  function renderHero() {
+    if (!sys) return;
+    const on = sys.alarms.length > 0;
+    const modeKey = LINE_MODE_META[sys.lineMode] ? sys.lineMode : "dual";
+    const modeLabel = LINE_MODE_META[modeKey].label;
+    const wsOk = sys.websocketEnabled !== false;
+    let rightChip = "";
+    if (sys.online) {
+      rightChip = `<span class="chip ok">${icon("wifi", 14)} WAN &amp; LAN Aktif</span>`;
+    } else if (wsOk) {
+      rightChip = `<span class="chip ok">${icon("router", 14)} WS Lokal Aktif (Tanpa Internet)</span>`;
+    } else {
+      rightChip = `<span class="chip bad">${icon("wifioff", 14)} Internet Putus (Firebase Menunggu)</span>`;
+    }
+    $("#hero").className = "hero" + (on ? " alarm" : "");
+    $("#hero").innerHTML = `<div class="ring">${icon(on ? "siren" : "shield", 34)}</div>
+      <div><h2>${on ? "ALARM AKTIF - " + sys.alarms.length + " lokasi" : "Sistem Siaga - " + esc(modeLabel)}</h2>
+      <p>${on ? "Satpam diminta segera mengecek lokasi dan menekan tombol Selesai setelah situasi aman." : esc(LINE_MODE_META[modeKey].desc)}</p></div><div class="sp"></div>
+      ${rightChip}`;
+  }
+
+  function renderLineSelector() {
+    if (!sys) return;
+    const cur = LINE_MODE_META[sys.lineMode] ? sys.lineMode : "dual";
+    $("#activeLineBadge").className = "chip " + (cur === "dual" ? "ok" : "info");
+    $("#activeLineBadge").innerHTML = icon(LINE_MODE_META[cur].ico, 14) + " Aktif: " + esc(LINE_MODE_META[cur].label);
+
+    $("#lineModeSelector").innerHTML = OPTIONS.map((o) => {
+      const isAct = o.id === cur;
+      return `<button type="button" class="line-opt ${isAct ? "active" : ""}" data-line-mode="${o.id}" ${switchingMode ? "disabled" : ""}>
+        <div class="line-opt-head">
+          <div class="line-opt-ico">${icon(o.ico, 20)}</div>
+          <div class="line-opt-title">
+            <small>${esc(o.num)}</small>
+            <b>${esc(o.title)}</b>
+          </div>
+          <div class="line-opt-radio">${icon("check", 13)}</div>
+        </div>
+        <div class="line-opt-desc">${esc(o.desc)}</div>
+        <div class="line-opt-foot">
+          <span style="color:${isAct ? "var(--blue)" : "var(--muted)"}">${esc(o.tagOk)}</span>
+          <span class="badge ${isAct ? "selesai" : "neutral"}">${isAct ? "SEDANG DIPILIH" : "PILIH OPSI"}</span>
+        </div>
+      </button>`;
+    }).join("");
+
+    $$("[data-line-mode]").forEach((btn) => {
+      btn.onclick = async () => {
+        const target = btn.dataset.lineMode;
+        if (!target || target === cur || switchingMode) return;
+        switchingMode = true;
+        renderLineSelector();
+        try {
+          const res = await api.setServerSettings({ lineMode: target });
+          sys = { ...sys, lineMode: res.settings.lineMode, firebaseEnabled: res.settings.firebaseEnabled, websocketEnabled: res.settings.websocketEnabled, serverSettings: res.settings, sync: res.sync };
+          toast("Pengaturan server diubah & disinkronkan: " + LINE_MODE_META[target].label, "ok");
+          renderHero();
+          renderKpis();
+          renderPath();
+          renderSyncPanel();
+          loadLog();
+        } catch (e) {
+          toast(e.message, "err");
+        } finally {
+          switchingMode = false;
+          renderLineSelector();
+        }
+      };
+    });
+  }
+
+  function renderKpis() {
+    if (!sys) return;
+    const wsActive = sys.websocketEnabled !== false;
+    $("#kpis").innerHTML =
+      kpi("home", "", "Perumahan", sum ? sum.totalPerumahan : "-") +
+      kpi("users", "green", "Pengguna Terdaftar", sum ? sum.totalUsers : "-") +
+      kpi("bell", sys.alarms.length ? "red" : "green", "Alarm Aktif", sys.alarms.length) +
+      kpi("cpu", wsActive ? "amber" : "", "Klien WebSocket", wsActive ? (sys.wsClients ?? 0) : "OFF", !wsActive) +
+      kpi("shield", "green", "Duplikat Dicegah", sys.dedupBlocked ?? 0) +
+      kpi("clock", "", "Uptime Server", fmtUptime(sys.uptime), true);
+  }
+
+  function renderAlarm() {
+    if (!sys) return;
+    const a = sys.alarms.slice().sort((x, y) => String(y.eventId || y.id).localeCompare(String(x.eventId || x.id)))[0];
+    if (!a) { $("#alarmCard").innerHTML = `<div class="card-b">${emptyState("Tidak ada peringatan darurat. Sistem monitoring dalam mode siaga.", "shield")}</div>`; return; }
+    const code = a.eventId || a.id;
+    const map = a.latitude != null && a.longitude != null
+      ? `<a class="btn" target="_blank" rel="noopener" href="https://maps.google.com/?q=${a.latitude},${a.longitude}">${icon("map", 16)} Buka Peta</a>` : "";
+    $("#alarmCard").innerHTML = `<div class="card-b alarm-card ${esc(a.priority)}" style="border-radius:12px">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 style="font-size:21px">Rumah No. ${esc(a.houseNumber)} · ${esc(a.name)}</h2>${badge(a.priority)}
+        <code style="font-size:12px;padding:3px 8px;border-radius:6px;background:rgba(15,23,42,.08)">${esc(code)}</code></div>
+      <div class="alarm-meta"><div><small>Perumahan</small><b>${esc(a.perumahanNama)}</b></div><div><small>Area</small><b>${esc(a.perumahanLokasi)}</b></div>
+        <div><small>Waktu</small><b>${esc(a.time)}</b></div><div><small>Jalur Masuk</small><b>${esc(a.via || a.source || "-")}</b></div></div>
+      <div class="alarm-msg">${esc(a.message)}</div>
+      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">${map}
+        <button class="btn success" id="btnFinish">${icon("check", 16)} Selesai - Situasi Aman</button></div></div>`;
+    $("#btnFinish").onclick = async () => {
+      if (!(await confirmBox("Pastikan situasi sudah <b>AMAN</b>. Matikan alarm &amp; strobo di Pos?", { okText: "Sudah Aman" }))) return;
+      try { await api.finishAlarm(a.key, generateEventId("FIN")); toast("Alarm dimatikan.", "ok"); loadLog(); } catch (e) { toast(e.message, "err"); }
+    };
+  }
+
+  function renderPath() {
+    if (!sys) return;
+    const fbEnabled = sys.firebaseEnabled !== false;
+    const wsEnabled = sys.websocketEnabled !== false;
+    const fbRunning = fbEnabled && sys.online;
+    const modeKey = LINE_MODE_META[sys.lineMode] ? sys.lineMode : "dual";
+
+    $("#modeChip").className = "chip " + (modeKey === "dual" ? "ok" : "info");
+    $("#modeChip").textContent = LINE_MODE_META[modeKey].short;
+
+    const row = (n, t, d, act, statusTag) =>
+      `<div class="opt ${act ? "" : "off"}"><div class="n">${n}</div><div style="flex:1"><b>${t}</b><span>${d}</span></div><span class="badge ${act ? "selesai" : "neutral"}">${statusTag}</span></div>`;
+
+    $("#path").innerHTML =
+      row(
+        1,
+        "Line 1 · Firebase Realtime Database",
+        fbEnabled
+          ? (sys.online ? "Aktif memantau & menyinkronkan data cloud Firebase" : "Dipilih, menunggu koneksi internet pulih")
+          : "Dinonaktifkan karena mode saat ini adalah Khusus Lokal WebSocket",
+        fbRunning,
+        fbEnabled ? (sys.online ? "AKTIF" : "MENUNGGU WAN") : "NONAKTIF"
+      ) +
+      row(
+        2,
+        "Line 2 · Lokal via WebSocket (/ws & /node)",
+        wsEnabled
+          ? `Aktif melayani koneksi lokal secara real-time (${sys.wsClients ?? 0} klien terhubung)`
+          : "Dinonaktifkan karena mode saat ini adalah Khusus Firebase",
+        wsEnabled,
+        wsEnabled ? "AKTIF" : "NONAKTIF"
+      ) +
+      row(
+        3,
+        "Anti-Collision Unique Code Guard",
+        modeKey === "dual"
+          ? `Aktif menyaring sinyal kembar Firebase + WS (${sys.dedupBlocked ?? 0} duplikat diblokir)`
+          : `Tetap memberi ID unik APB-<ts>-<hex> (${sys.dedupBlocked ?? 0} duplikat diblokir)`,
+        true,
+        modeKey === "dual" ? "GUARD PENUH" : "ID UNIK"
+      ) +
+      row(
+        4,
+        "Notifikasi Telegram & Push Cloud",
+        fbRunning ? "Tersambung ke Bot API Satpam & FCM" : "Hanya berjalan bila Line Firebase & Internet aktif",
+        fbRunning,
+        fbRunning ? "AKTIF" : "OFF"
+      );
+  }
+
+  function renderDevices() {
+    if (!sys) return;
+    const port = sys.port || location.port || 12212;
+    const lanIp = (Array.isArray(sys.lanIps) && sys.lanIps[0]) || location.hostname || "localhost";
+    const clients = Array.isArray(sys.wsClientList) ? sys.wsClientList : [];
+    const hb = sys.heartbeat || {};
+    const wargaCount = hb.wargaSideTotal ?? 0;
+    const satpamCount = hb.satpamSideTotal ?? 0;
+    const lastCycle = hb.lastPingCycleAt
+      ? new Date(hb.lastPingCycleAt).toLocaleTimeString("id-ID", { hour12: false })
+      : "Menunggu siklus 15s…";
+
+    const hbBox = `<div style="padding:14px 18px;background:#f0fdf4;border-bottom:1px solid #bbf7d0;font-size:12.5px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <b style="color:#166534">🟢 Watchdog Ping WebSocket: Setiap 15 Detik</b>
+        <span class="badge ${hb.wargaSatpamBridged ? "selesai" : "proses"}">${hb.wargaSatpamBridged ? "WARGA ↔ SATPAM TERHUBUNG" : "SIAGA JARINGAN LOKAL"}</span>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;color:#14532d">
+        <span>Sisi Warga: <b>${wargaCount}</b> (HP: ${hb.wargaAppCount ?? 0}, ESP32: ${hb.esp32WargaOnline ?? 0})</span>
+        <span>Sisi Satpam/Pos: <b>${satpamCount}</b></span>
+        <span>Siklus Ping: <b>#${hb.totalPingCycles ?? 0}</b> (${esc(lastCycle)})</span>
+      </div>
+      <div class="muted small" style="margin-top:4px">Bila ESP32 Warga tidak mengembalikan ping dalam <b>15 detik</b>, sistem otomatis mengirim alert cek fisik/kabel ke Satpam.</div>
+    </div>`;
+
+    const addrBox = `<div style="padding:12px 18px;background:#f7faff;border-bottom:1px solid var(--line);font-size:12.5px">
+      <b style="display:block;color:var(--navy);margin-bottom:4px">Alamat Koneksi &amp; Unduh APK Android Terbaru (Wi-Fi / LAN):</b>
+      <div style="display:grid;gap:3px">
+        <div>HP Warga : <code>http://${esc(lanIp)}:${esc(port)}/warga/</code> · HP Satpam: <code>http://${esc(lanIp)}:${esc(port)}/satpam/</code></div>
+        <div>WS App   : <code>ws://${esc(lanIp)}:${esc(port)}/ws</code> · WS ESP32: <code>ws://${esc(lanIp)}:${esc(port)}/node</code></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
+        <a class="btn sm primary" href="/apk/APB-Warga.apk" download>⬇ Unduh APB-Warga.apk</a>
+        <a class="btn sm primary" href="/apk/APB-Admin.apk" download>⬇ Unduh APB-Admin.apk (Satpam)</a>
+        <a class="btn sm" href="/apk/APB-PanicButton.apk" download>⬇ APB-PanicButton.apk</a>
+      </div>
+    </div>`;
+
+    const clientRows = clients.map((c) => {
+      const rtt = c.rttMs != null ? `${c.rttMs} ms` : "<15s";
+      const pongTime = c.lastPongAt ? new Date(c.lastPongAt).toLocaleTimeString("id-ID", { hour12: false }) : "-";
+      return `<div class="list-row"><div class="grow"><b>${esc(c.id)}</b><span class="muted small">Role: ${esc(c.role)} · ${esc(c.endpoint)} · Wilayah: ${esc(c.key)}${c.house ? " · Rumah " + esc(c.house) : ""} · Ping RTT: <b>${esc(rtt)}</b> (${esc(pongTime)})</span></div>${badge("online")}</div>`;
+    }).join("");
+
+    const trackedOffline = (hb.trackedWargaNodes || [])
+      .filter((n) => n.status !== "online")
+      .map((n) => {
+        const stLbl = n.status === "waiting-15s" ? "MENUNGGU PING (15s)" : "CEK FISIK / KABEL!";
+        const stCls = n.status === "waiting-15s" ? "penting" : "darurat";
+        return `<div class="list-row" style="background:#fff8f8"><div class="grow"><b>${esc(n.id)} (Rumah ${esc(n.house)})</b><span class="muted small">Wilayah: ${esc(n.key)} · Tidak membalas ping 15 detik!</span></div><span class="badge ${stCls}">${stLbl}</span></div>`;
+      }).join("");
+
+    const bodyRows = trackedOffline + clientRows;
+    $("#devices").innerHTML = hbBox + addrBox + (bodyRows || emptyState("Belum ada klien WebSocket terhubung.", "cpu"));
+  }
+
+  function renderSyncPanel() {
+    const box = $("#syncControlPanel");
+    if (!box || !sys) return;
+    const cfg = sys.serverSettings || {};
+    const st = sys.sync || {};
+    const autoOn = st.autoSync !== false;
+    const pending = st.pendingOutbox || 0;
+    const lastSync = st.lastSyncedAt
+      ? new Date(st.lastSyncedAt).toLocaleTimeString("id-ID", { hour12: false })
+      : "Belum ada";
+    const tierBadge = st.online
+      ? (st.cloudConnected ? '<span class="badge selesai">ONLINE + CLOUD AKTIF</span>' : '<span class="badge proses">WAN ONLINE</span>')
+      : '<span class="badge penting">OFFLINE LOKAL (ANTREAN AKTIF)</span>';
+
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <b style="color:var(--navy)">Auto-Sync (Offline ↔ Online ↔ Cloud):</b>
+          ${tierBadge}
+          <span class="badge ${pending > 0 ? "penting" : "neutral"}">Antrean Offline: ${pending} item</span>
+          <span class="muted small">Revisi: <code>${esc(cfg.syncId || "-")}</code> · Oleh: <b>${esc(cfg.updatedBy || "system")}</b> · Sync Terakhir: ${esc(lastSync)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <label class="btn sm" style="margin:0;cursor:pointer">
+            <input type="checkbox" id="chkAutoSyncInline" ${autoOn ? "checked" : ""} style="width:auto;margin:0">
+            <span>Auto-Sync ${autoOn ? "ON" : "OFF"}</span>
+          </label>
+          <button type="button" class="btn sm primary" id="btnSyncNowInline">${icon("refresh", 14)} Sinkronkan Sekarang</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed var(--line)">
+        <span class="small" style="font-weight:600;color:var(--navy-2)">Endpoint Server di Firebase (<code>server_settings/config</code>):</span>
+        <code style="font-size:12px">${esc(cfg.httpUrl || location.origin)}</code>
+        <code style="font-size:12px">${esc(cfg.wsAppUrl || "-")}</code>
+        <span class="sp"></span>
+        <input type="text" id="inpPublicUrl" placeholder="URL Tunnel / Cloud opsional (kosongkan = pakai IP LAN otomatis)" value="${esc(cfg.publicUrl || "")}" style="max-width:310px;padding:6px 10px;font-size:12.5px">
+        <button type="button" class="btn sm" id="btnSavePublicUrl">Simpan URL ke Firebase</button>
+      </div>`;
+
+    $("#chkAutoSyncInline").onchange = async (e) => {
+      const nextAuto = Boolean(e.target.checked);
+      try {
+        const res = await api.setServerSettings({ autoSync: nextAuto });
+        sys = { ...sys, serverSettings: res.settings, sync: res.sync };
+        renderSyncPanel();
+        toast(nextAuto ? "Auto-Sync 3-arah diaktifkan (Offline ↔ Online ↔ Cloud)." : "Auto-Sync dinonaktifkan.", "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    };
+
+    $("#btnSyncNowInline").onclick = async () => {
+      const b = $("#btnSyncNowInline");
+      b.disabled = true;
+      try {
+        const res = await api.syncNow();
+        sys = { ...sys, serverSettings: res.settings || sys.serverSettings, sync: res.sync || sys.sync };
+        renderSyncPanel();
+        const rem = (res.sync && res.sync.pendingOutbox) || 0;
+        toast(rem > 0 ? `Server sedang offline: ${rem} item aman di antrean & otomatis dikirim saat internet aktif.` : "Data & pengaturan berhasil disinkronkan dengan Firebase Cloud!", "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      } finally {
+        b.disabled = false;
+      }
+    };
+
+    $("#btnSavePublicUrl").onclick = async () => {
+      const publicUrl = $("#inpPublicUrl").value.trim();
+      try {
+        const res = await api.setServerSettings({ publicUrl });
+        sys = { ...sys, serverSettings: res.settings, sync: res.sync };
+        renderSyncPanel();
+        toast("Alamat endpoint server disimpan di Lokal & dipublikasikan ke Firebase!", "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    };
+  }
+
+  onSystem((s) => {
+    sys = s;
+    renderHero();
+    renderLineSelector();
+    renderSyncPanel();
+    renderKpis();
+    renderAlarm();
+    renderPath();
+    renderDevices();
+  });
+
+  poll(async () => { sum = await api.summary(); renderKpis(); }, 10000);
+
+  function renderEventBadge(ev) {
+    if (ev === "trigger") return '<span class="badge darurat">Alarm</span>';
+    if (ev === "line_mode") return '<span class="badge proses">Mode Line</span>';
+    return '<span class="badge selesai">Selesai</span>';
+  }
+
+  async function loadLog() {
+    try {
+      const { items } = await api.alarmLog(12);
+      $("#logBody").innerHTML = items.length ? items.map((r) => `<tr><td class="nowrap">${esc(new Date(r.at).toLocaleString("en-GB", { hour12: false }).replace(",", ""))}</td>
+        <td class="nowrap"><code>${esc(r.eventId || r.actionId || r.id || r.lineMode || "-")}</code></td>
+        <td>${renderEventBadge(r.event)}</td><td>${esc(r.perumahanNama || r.key || "-")}</td>
+        <td>${esc(r.houseNumber || "-")}</td><td>${r.priority ? badge(r.priority) : "-"}</td>
+        <td><span class="muted small">[${esc(r.via || r.source || r.by || "server")}]</span> ${esc(r.message || "oleh " + (r.by || "-"))}</td></tr>`).join("")
+        : `<tr><td colspan="7">${emptyState("Belum ada riwayat alarm.")}</td></tr>`;
+    } catch (e) { $("#logBody").innerHTML = `<tr><td colspan="7" class="muted">${esc(e.message)}</td></tr>`; }
+  }
+  $("#btnLog").onclick = loadLog; loadLog();
+  const onWsRefresh = () => loadLog();
+  window.addEventListener("apb:ws-alarm", onWsRefresh);
+  window.addEventListener("apb:line-mode", onWsRefresh);
+  const logTimer = setInterval(loadLog, 15000);
+  onPageLeave(() => {
+    clearInterval(logTimer);
+    window.removeEventListener("apb:ws-alarm", onWsRefresh);
+    window.removeEventListener("apb:line-mode", onWsRefresh);
+  });
+
+  try {
+    const { items } = await api.listPerumahan({ limit: 100 });
+    $("#testKey").innerHTML = items.length ? items.map((p) => `<option value="${esc(p.key)}">${esc(p.nama)}</option>`).join("") : '<option value="">(belum ada perumahan)</option>';
+  } catch (e) { /* abaikan */ }
+  $("#btnTest").onclick = async () => {
+    const key = $("#testKey").value; if (!key) return toast("Pilih perumahan dulu.", "err");
+    const modeName = sys && LINE_MODE_META[sys.lineMode] ? LINE_MODE_META[sys.lineMode].label : "Dual-Line";
+    if (!(await confirmBox(`Alarm uji akan dikirim melalui mode aktif (<b>${esc(modeName)}</b>). Lanjutkan?`, { danger: true, okText: "Picu Alarm" }))) return;
+    const eventId = generateEventId("APB");
+    try {
+      await api.testAlarm(key, $("#testPrio").value, eventId);
+      toast(`Alarm uji dipicu (${eventId}).`, "ok");
+      loadLog();
+    } catch (e) { toast(e.message, "err"); }
+  };
+  $("#btnSimWatchdog").onclick = async () => {
+    const key = $("#testKey").value || "malang";
+    if (!(await confirmBox("Sistem akan menyambungkan node simulasi <b>ESP32 Warga (Rumah A-12)</b>, lalu memutus balasan ping-nya. Setelah <b>15 detik</b> tanpa ping, Alert Cek Fisik/Kabel akan otomatis dikirim ke Satpam. Mulai simulasi?", { okText: "Mulai Uji 15 Detik" }))) return;
+    try {
+      const r = await api.simulateWatchdog(key, "A-12");
+      toast(r.message || "Simulasi dimulai! Tunggu 15 detik hingga watchdog memicu alert Satpam…", "ok");
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  };
+</script>
+</body>
+</html>

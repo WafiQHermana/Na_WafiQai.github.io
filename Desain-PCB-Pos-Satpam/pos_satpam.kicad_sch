@@ -1,0 +1,26 @@
+(kicad_sch
+	(version 20250114)
+	(generator "eeschema")
+	(generator_version "9.0")
+	(uuid "b0000000-0000-4000-8000-000000000001")
+	(paper "A4")
+	(title_block
+		(title "APB Pos Satpam - ESP32 Guard Post")
+		(date "2026-12-02")
+		(rev "1.0")
+		(company "Group 2 JTD-2A")
+	)
+	(lib_symbols)
+	(text "APB POS SATPAM - ESP32 GUARD POST\n\nBuka PCB Editor untuk melihat layout board 90x70mm lengkap:\n- U1: ESP32 DevKit V1 (30-Pin)\n- J_TFT: IPS ST7789 240x240 (SDA=23, SCK=18, BLK=5, DC=16, RST=4, 3V3, GND)\n- K1 + Q2 + D1 + J_LOAD: Driver Relay Sirine/Lampu (GPIO26)\n- BZ1 + Q1: Driver Buzzer PWM 2500Hz (GPIO13)\n- SW1: Tombol Reset Meja Satpam (GPIO32)\n- J_PWR + C1 (470uF): Input DC 5V 2A Anti-Brownout"
+		(exclude_from_sim no)
+		(at 45 75 0)
+		(effects (font (size 2.0 2.0)) (justify left top))
+		(uuid "b0000000-0000-4000-8000-000000000002")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

@@ -1,0 +1,19 @@
+{
+  "name": "APB Panic Button - Sistem Keamanan Perumahan",
+  "short_name": "APB Mobile",
+  "description": "Aplikasi Mobile Tombol Panik Darurat Terhubung Firebase Realtime Database & IoT",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0a0f1d",
+  "theme_color": "#dc2626",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "64x64 128x128 256x256 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["utilities", "security", "lifestyle"]
+}
