@@ -26,7 +26,7 @@ const OUTBOX_FILE = path.join(__dirname, 'data', 'sync-outbox.json');
 const VALID_LINE_MODES = ['firebase', 'websocket', 'dual'];
 
 function genSyncId(prefix = 'CFG') {
-  return `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  return `${Date.now()}-${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
 // Gabungkan daftar update path Firebase agar bebas konflik ancestor/descendant pada db.ref().update()
@@ -135,7 +135,8 @@ class SyncEngine {
     this.lastSyncSource = 'boot';
     this.lastSyncError = '';
     this.totalSyncedCount = 0;
-    this.onBroadcast = null; // (payload) => void
+    this.onBroadcast = null; // (payload, filterFn) => void
+    this._cloudNotifyTimer = null;
 
     const lanIps = this.getLanIps();
     const primaryIp = lanIps[0] || 'localhost';
@@ -584,6 +585,7 @@ class SyncEngine {
   // ---------- Merge Data Masuk dari Cloud Tanpa Menimpa Antrean Offline ----------
   applyCloudRoot(stateKey, cloudVal) {
     if (!this.store || !this.store.state) return;
+    this.fbSocketConnected = true;
     // Jika AutoSync dimatikan DAN jalur Firebase sedang dimatikan (mode websocket murni), abaikan pembaruan data cloud
     if (!this.settings.autoSync && this.engine && !this.engine.isFirebaseLineEnabled()) {
       return;
@@ -603,6 +605,22 @@ class SyncEngine {
     if (this.store.saveCache) this.store.saveCache();
     this.lastSyncedAt = new Date().toISOString();
     this.lastSyncSource = 'cloud-stream';
+
+    if (stateKey === 'perumahan' && this.engine && this.engine.isFirebaseLineEnabled()) {
+      this.engine._processFirebaseSnapshot(this.store.state.perumahan, Date.now() - this.engine.bootTime < 4000);
+    }
+
+    // Beri tahu seluruh Dashboard & Satpam lokal secara real-time saat ada perubahan dari Server Online / Firebase!
+    clearTimeout(this._cloudNotifyTimer);
+    this._cloudNotifyTimer = setTimeout(() => {
+      this._broadcastState();
+      if (this.onBroadcast) {
+        this.onBroadcast(
+          { type: 'dashboard_sync', stateKey, source: 'firebase-cloud', syncedAt: this.lastSyncedAt },
+          (m) => m.role === 'dashboard' || m.role === 'satpam'
+        );
+      }
+    }, 200);
   }
 
   // ---------- Flush Antrean Offline ke Firebase Cloud Secara Otomatis ----------
@@ -683,6 +701,11 @@ class SyncEngine {
         this.applyCloudRoot('perumahan', pSnap.val() || {});
         this.applyCloudRoot('daftar', dSnap.val() || {});
         this.applyCloudRoot('quick', qSnap.val() || {});
+
+        if (this.engine && this.engine.isFirebaseLineEnabled()) {
+          this.engine._processFirebaseSnapshot(this.store.state.perumahan, false);
+          this.engine._syncGlobalActiveAlarmToCloud();
+        }
 
         this.lastSyncedAt = new Date().toISOString();
         this.lastSyncSource = `manual:${by}`;

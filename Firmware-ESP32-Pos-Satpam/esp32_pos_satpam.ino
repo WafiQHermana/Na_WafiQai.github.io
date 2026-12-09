@@ -26,6 +26,7 @@
 // =====================================================================
 
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <WiFiUdp.h>
 #include <HTTPClient.h>
 #include <WebSocketsClient.h>
@@ -44,9 +45,8 @@ struct WiFiCredential {
 };
 
 WiFiCredential daftarWiFi[] = {
-  { "Robot Rakitan Lantai 1", "11223345" },
-  { "WIFI_POS_SATPAM",        "PasswordAPB123" }
-  // { "Polinema Hotspot",    "" } // Dinonaktifkan agar ESP32 tidak terjebak di Captive Portal terbuka
+  { "WIFI_POS_SATPAM",        "PasswordAPB123" },
+  { "Robot Rakitan Lantai 1", "11223345" }
 };
 const int JUMLAH_WIFI = sizeof(daftarWiFi) / sizeof(daftarWiFi[0]);
 
@@ -55,7 +55,7 @@ const char*    WS_HOST_DEFAULT = "192.168.20.195"; // Otomatis diperbarui lewat 
 const uint16_t WS_PORT         = 12212;
 const char*    WS_PATH         = "/node";
 const char*    NODE_ID         = "pos-satpam";
-const char*    NODE_KEY        = "malang";
+const char*    NODE_KEY        = "ALL";
 
 // Target Perumahan ("ALL" = pantau semua perumahan, atau spesifik misal "malang")
 const char* PERUMAHAN_KEY = "ALL";
@@ -76,9 +76,10 @@ const int TFT_DC  = 16;
 const int TFT_RST = 4;
 const int TFT_BLK = 5;
 
-const int PIN_BUZZER = 13;
-const int PIN_RELAY  = 26;
-const int PIN_LED    = 2;
+const int PIN_BUZZER      = 13;
+const int PIN_RELAY       = 26;
+const int PIN_LED         = 2;
+const int PIN_BTN_SELESAI = 27; // Push Button fisik "Selesai" (ke GND, INPUT_PULLUP, Aktif LOW)
 
 const bool RELAY_AKTIF_HIGH = true;
 const bool BUZZER_PASIF     = true;
@@ -101,6 +102,7 @@ FirebaseConfig   fbConfig;
 
 // ------------------------- STATE ALARM & CAROUSEL -------------------------
 struct AlarmItem {
+  String key;
   String perumahan;
   String rumah;
   String sumber;
@@ -118,6 +120,7 @@ bool wsTerhubung = false;
 bool fbTerhubung = false;
 
 bool   alarmOn        = false;
+String alarmKeyAktif  = "";
 String alarmRumah     = "-";
 String alarmSumber    = "-";
 String alarmPerumahan = "-";
@@ -160,6 +163,20 @@ unsigned long tLampu = 0, tLed = 0, tLayar = 0;
 String sigLayar = "";
 int lastKedipAlarm = -1;
 
+// Interrupt & auto-kalibrasi polaritas untuk tombol fisik "Selesai" (mendukung tombol Active-LOW maupun Active-HIGH/NC!)
+volatile bool btnSelesaiChanged = false;
+volatile unsigned long tLastBtnIsr = 0;
+int  btnSelesaiIdle   = HIGH;
+int  btnSelesaiActive = LOW;
+
+void IRAM_ATTR isrTombolSelesai() {
+  unsigned long now = millis();
+  if (now - tLastBtnIsr > 40) {
+    btnSelesaiChanged = true;
+    tLastBtnIsr = now;
+  }
+}
+
 // Deklarasi awal fungsi
 void syncFromApi();
 
@@ -196,7 +213,7 @@ void buzzer(bool on) {
 
 void inisialisasiLayar() {
   tft.init(240, 240, MODE_SPI_LAYAR[idxModeLayar]);
-  tft.setSPISpeed(40000000);
+  tft.setSPISpeed(20000000);
   tft.setRotation(0);
   if (TFT_INVERT_WARNA) tft.invertDisplay(true);
   tft.fillScreen(ST77XX_BLACK);
@@ -252,6 +269,7 @@ void matikanAlarm() {
   alarmOn          = false;
   jumlahAlarmAktif = 0;
   idxCarousel      = 0;
+  alarmKeyAktif    = "";
   alarmRumah       = "-";
   alarmSumber      = "-";
   alarmPerumahan   = "-";
@@ -339,7 +357,8 @@ void cekBalasanUdp() {
   String resp = String(buf);
   if (resp.indexOf("APB_SERVER") >= 0) {
     String foundIp = udpDiscover.remoteIP().toString();
-    if (foundIp.length() > 0 && (foundIp != wsHostAktif || !wsTerhubung)) {
+    static unsigned long tLastUdpSwitch = 0;
+    if (foundIp.length() > 0 && foundIp != wsHostAktif) {
       wsHostAktif       = foundIp;
       apiStatusUrlAktif = "http://" + wsHostAktif + ":" + String(WS_PORT) + "/api/mobile/status";
       Serial.printf("[UDP-DISCOVERY] Server APB Lokal ditemukan di %s:%d! Menyambungkan WebSocket...\n",
@@ -349,20 +368,29 @@ void cekBalasanUdp() {
       ws.onEvent(onWsEvent);
       ws.setReconnectInterval(2500);
       ws.enableHeartbeat(15000, 3000, 2);
+      tLastUdpSwitch = millis();
+    } else if (!wsTerhubung && millis() - tLastUdpSwitch > 6000 && foundIp == wsHostAktif) {
+      tLastUdpSwitch = millis();
+      Serial.printf("[UDP-DISCOVERY] Server APB Lokal siap di %s:%d (WebSocket siap terhubung).\n",
+                    wsHostAktif.c_str(), WS_PORT);
     }
   }
 }
 
 // ======================= INPUT 1: HTTP POLLING STATUS SERVER LOKAL =======================
+bool apiLokalTerjangkau = true;
+
 void syncFromApi() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   HTTPClient http;
   http.begin(apiStatusUrlAktif);
-  http.setTimeout(1500);
+  http.setConnectTimeout(600);
+  http.setTimeout(800);
   int httpCode = http.GET();
 
   if (httpCode == 200) {
+    apiLokalTerjangkau = true;
     String payload = http.getString();
     JsonDocument doc;
     if (!deserializeJson(doc, payload)) {
@@ -378,6 +406,7 @@ void syncFromApi() {
         bool cocok = (String(PERUMAHAN_KEY) == "ALL") || (key == String(PERUMAHAN_KEY));
 
         if (cocok && count < MAX_ALARMS) {
+          daftarAlarm[count].key       = key;
           daftarAlarm[count].perumahan = String(obj["perumahanNama"] | key.c_str());
           daftarAlarm[count].rumah     = String(obj["houseNumber"]   | "?");
           daftarAlarm[count].sumber    = String(obj["message"]       | obj["priority"] | "darurat");
@@ -390,6 +419,7 @@ void syncFromApi() {
       jumlahAlarmAktif = count;
       if (jumlahAlarmAktif > 0) {
         if (idxCarousel >= jumlahAlarmAktif) idxCarousel = 0;
+        alarmKeyAktif  = daftarAlarm[idxCarousel].key;
         alarmRumah     = daftarAlarm[idxCarousel].rumah;
         alarmSumber    = daftarAlarm[idxCarousel].sumber;
         alarmPerumahan = daftarAlarm[idxCarousel].perumahan;
@@ -401,6 +431,8 @@ void syncFromApi() {
         matikanAlarm();
       }
     }
+  } else {
+    apiLokalTerjangkau = false;
   }
   http.end();
 }
@@ -414,13 +446,21 @@ void streamCallback(FirebaseStream data) {
   String st      = "";
   String prio    = "darurat";
   String eventId = "";
+  String keyFb   = "";
+  String rumahFb = "";
+  String perumFb = "";
+  String msgFb   = "";
 
   if (data.dataTypeEnum() == fb_esp_rtdb_data_type_json) {
     FirebaseJson &json = data.jsonObject();
     FirebaseJsonData res;
-    if (json.get(res, "state"))    st      = res.stringValue;
-    if (json.get(res, "priority")) prio    = res.stringValue;
-    if (json.get(res, "eventId"))  eventId = res.stringValue;
+    if (json.get(res, "state"))         st      = res.stringValue;
+    if (json.get(res, "priority"))      prio    = res.stringValue;
+    if (json.get(res, "eventId"))       eventId = res.stringValue;
+    if (json.get(res, "key"))           keyFb   = res.stringValue;
+    if (json.get(res, "houseNumber"))   rumahFb = res.stringValue;
+    if (json.get(res, "perumahanNama")) perumFb = res.stringValue;
+    if (json.get(res, "message"))       msgFb   = res.stringValue;
     if (eventId.length() == 0 && json.get(res, "actionId")) eventId = res.stringValue;
   } else if (data.dataTypeEnum() == fb_esp_rtdb_data_type_string) {
     st = data.stringData();
@@ -430,9 +470,12 @@ void streamCallback(FirebaseStream data) {
   if (st == "on" || st == "1") {
     if (sudahDiproses(eventId)) return;
     alarmEventId = eventId;
+    if (keyFb.length())   alarmKeyAktif  = keyFb;
+    if (rumahFb.length()) alarmRumah     = rumahFb;
+    if (perumFb.length()) alarmPerumahan = perumFb;
     syncFromApi();
     if (!alarmOn) {
-      nyalakanAlarm(alarmRumah, prio, alarmPerumahan);
+      nyalakanAlarm(alarmRumah, msgFb.length() ? msgFb : prio, alarmPerumahan);
     }
   } else if (st == "off" || st == "0") {
     if (sudahDiproses(eventId)) return;
@@ -442,17 +485,20 @@ void streamCallback(FirebaseStream data) {
 
 void streamTimeoutCallback(bool timeout) {
   if (timeout) {
-    fbTerhubung = false;
     Serial.println("[FIREBASE] Stream keep-alive...");
   }
+  fbTerhubung = (WiFi.status() == WL_CONNECTED && internetTersedia && serverLineMode != "websocket");
 }
 
 // Sinkronkan Pengaturan Server dari Firebase Cloud (server_settings/config) bila internet tersedia!
 void syncServerSettingsFromFirebase() {
   if (WiFi.status() != WL_CONNECTED || !internetTersedia) return;
+  WiFiClientSecure secClient;
+  secClient.setInsecure();
   HTTPClient http;
   String url = String(FIREBASE_URL) + "/server_settings/config.json";
-  http.begin(url);
+  http.begin(secClient, url);
+  http.setConnectTimeout(1500);
   http.setTimeout(2000);
   if (http.GET() == 200) {
     JsonDocument doc;
@@ -472,6 +518,8 @@ void syncServerSettingsFromFirebase() {
         ws.onEvent(onWsEvent);
       }
     }
+  } else {
+    apiLokalTerjangkau = false;
   }
   http.end();
 }
@@ -482,18 +530,18 @@ void setupFirebase() {
   if (WiFi.status() != WL_CONNECTED || fbSudahInit) return;
   if (serverLineMode == "websocket") return; // Mode lokal saja: jangan blokir loop dengan DNS internet!
 
-  // Cek DNS cepat sebelum inisialisasi Firebase agar tidak freeze saat tidak ada internet
+  // Cek DNS host Firebase RTDB yang sebenarnya (memiliki A-record IPv4 valid)
   IPAddress testIp;
-  if (!WiFi.hostByName("firebasedatabase.app", testIp)) {
+  if (!WiFi.hostByName("panic-button-1796d-2ffb2-default-rtdb.asia-southeast1.firebasedatabase.app", testIp)) {
     internetTersedia = false;
     fbTerhubung = false;
-    Serial.println("[OFFLINE-LAN] Tidak ada internet: melewati Firebase, fokus 100% ke WebSocket Lokal!");
+    Serial.println("[OFFLINE-LAN] Tidak ada internet/DNS Firebase: fokus ke WebSocket Lokal!");
     return;
   }
   internetTersedia = true;
   fbSudahInit = true;
 
-  Serial.println("[FIREBASE] Inisialisasi Firebase Client...");
+  Serial.printf("[FIREBASE] DNS OK (%s), inisialisasi Firebase Client...\n", testIp.toString().c_str());
   configTime(7 * 3600, 0, "pool.ntp.org", "time.google.com");
 
   fbConfig.api_key           = FIREBASE_API_KEY;
@@ -508,8 +556,9 @@ void setupFirebase() {
   Firebase.reconnectWiFi(true);
   delay(500);
 
-  String targetKey  = (String(PERUMAHAN_KEY) == "ALL") ? "nung" : String(PERUMAHAN_KEY);
-  String streamPath = "/perumahan/" + targetKey + "/buzzers/main";
+  String streamPath = (String(PERUMAHAN_KEY) == "ALL")
+                        ? String("/server_settings/active_alarm")
+                        : ("/perumahan/" + String(PERUMAHAN_KEY) + "/buzzers/main");
   Serial.printf("[FIREBASE] Membuka stream ke: %s\n", streamPath.c_str());
 
   if (!Firebase.RTDB.beginStream(&fbdoStream, streamPath.c_str())) {
@@ -561,9 +610,11 @@ void prosesPesan(const String& json) {
   if (state == "ON" || state == "on" || state == "1") {
     if (sudahDiproses(eventId)) return;
     alarmEventId = eventId;
+    String k = String(doc["key"]       | "");
     String r = String(doc["rumah"]     | doc["houseNumber"]   | "-");
     String s = String(doc["sumber"]    | doc["message"]       | doc["source"] | "tombol");
     String p = String(doc["perumahan"] | doc["perumahanNama"] | PERUMAHAN_KEY);
+    if (k.length() && k != "ALL") alarmKeyAktif = k;
     nyalakanAlarm(r, s, p);
   } else {
     if (sudahDiproses(eventId)) return;
@@ -682,6 +733,7 @@ void taskLayar() {
     if (jumlahAlarmAktif >= 2 && millis() - tCarousel >= 3500) {
       tCarousel      = millis();
       idxCarousel    = (idxCarousel + 1) % jumlahAlarmAktif;
+      alarmKeyAktif  = daftarAlarm[idxCarousel].key;
       alarmRumah     = daftarAlarm[idxCarousel].rumah;
       alarmSumber    = daftarAlarm[idxCarousel].sumber;
       alarmPerumahan = daftarAlarm[idxCarousel].perumahan;
@@ -762,12 +814,180 @@ void taskLayar() {
   }
 }
 
+// ------------------------- KIRIM SINYAL SELESAI DARI TOMBOL FISIK -------------------------
+String buatActionIdFin() {
+  uint32_t rnd = esp_random() & 0xFFFFFF;
+  char hexBuf[8];
+  snprintf(hexBuf, sizeof(hexBuf), "%06X", rnd);
+  return String("FIN-") + String(millis()) + "-" + String(hexBuf);
+}
+
+void kirimSelesaiDarurat() {
+  String targetKey = alarmKeyAktif;
+  if (targetKey.length() == 0 || targetKey == "ALL") {
+    if (jumlahAlarmAktif > 0 && daftarAlarm[idxCarousel].key.length() > 0) {
+      targetKey = daftarAlarm[idxCarousel].key;
+    } else if (alarmPerumahan.length() > 0 && alarmPerumahan != "-") {
+      targetKey = alarmPerumahan;
+      targetKey.toLowerCase();
+      targetKey.replace(" ", "_");
+    } else {
+      targetKey = "malang";
+    }
+  }
+
+  String actionId = buatActionIdFin();
+  sudahDiproses(actionId);
+
+  Serial.printf("[TOMBOL FISIK SELESAI] Mematikan alarm perumahan '%s' [%s]...\n",
+                targetKey.c_str(), actionId.c_str());
+
+  // 1. Matikan sirine & relay lokal seketika + bunyi bip konfirmasi singkat
+  matikanAlarm();
+  buzzer(true);  delay(80);
+  buzzer(false);
+
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[TOMBOL SELESAI] WiFi terputus: alarm lokal sudah dimatikan.");
+    return;
+  }
+
+  bool terkirim = false;
+
+  // 2. Jalur WebSocket Lokal (/node) bila aktif & bukan mode Firebase-only
+  if (serverLineMode != "firebase" && wsTerhubung) {
+    JsonDocument doc;
+    doc["type"]     = "finish";
+    doc["key"]      = targetKey;
+    doc["actionId"] = actionId;
+    doc["by"]       = "Tombol Fisik Pos Satpam";
+    String out;
+    serializeJson(doc, out);
+    ws.sendTXT(out);
+    terkirim = true;
+    Serial.printf("[WS] Sinyal finish terkirim: %s\n", out.c_str());
+  }
+
+  // 3. Fallback HTTP REST Lokal jika WebSocket sedang putus (dan mode bukan Firebase-only)
+  if (!terkirim && serverLineMode != "firebase" && apiLokalTerjangkau) {
+    HTTPClient http;
+    String finishUrl = "http://" + wsHostAktif + ":" + String(WS_PORT) + "/api/mobile/finish";
+    http.begin(finishUrl);
+    http.setConnectTimeout(800);
+    http.setTimeout(1500);
+    http.addHeader("Content-Type", "application/json");
+    JsonDocument body;
+    body["key"]      = targetKey;
+    body["actionId"] = actionId;
+    body["by"]       = "Tombol Fisik Pos Satpam";
+    String payload;
+    serializeJson(body, payload);
+    int code = http.POST(payload);
+    if (code >= 200 && code < 300) {
+      terkirim = true;
+      Serial.printf("[HTTP] Sinyal finish terkirim ke server lokal (%d)\n", code);
+    }
+    http.end();
+  }
+
+  // 4. Jalur Firebase Cloud langsung (memakai WiFiClientSecure + setInsecure agar HTTPS RTDB sukses 100%!)
+  if ((!terkirim || serverLineMode == "firebase" || serverLineMode == "dual") && internetTersedia) {
+    WiFiClientSecure secClient;
+    secClient.setInsecure();
+    HTTPClient httpFb;
+    String bodyOff = "{\"state\":\"off\",\"priority\":\"off\",\"actionId\":\"" + actionId + "\",\"by\":\"Tombol Fisik Pos Satpam\"}";
+
+    String fbBuzzerUrl = String(FIREBASE_URL) + "/perumahan/" + targetKey + "/buzzers/main.json";
+    httpFb.begin(secClient, fbBuzzerUrl);
+    httpFb.setConnectTimeout(1500);
+    httpFb.setTimeout(2500);
+    httpFb.addHeader("Content-Type", "application/json");
+    int c1 = httpFb.PUT(bodyOff);
+    httpFb.end();
+
+    String fbUtamaUrl = String(FIREBASE_URL) + "/perumahan/" + targetKey + "/buzzers/buzzer_utama.json";
+    httpFb.begin(secClient, fbUtamaUrl);
+    httpFb.setConnectTimeout(1500);
+    httpFb.setTimeout(2500);
+    httpFb.addHeader("Content-Type", "application/json");
+    httpFb.PUT(bodyOff);
+    httpFb.end();
+
+    String fbGlobalUrl = String(FIREBASE_URL) + "/server_settings/active_alarm.json";
+    httpFb.begin(secClient, fbGlobalUrl);
+    httpFb.setConnectTimeout(1500);
+    httpFb.setTimeout(2500);
+    httpFb.addHeader("Content-Type", "application/json");
+    int c3 = httpFb.PUT(bodyOff);
+    httpFb.end();
+
+    Serial.printf("[FIREBASE] Sinyal finish terkirim ke Cloud (buzzer=%d, global=%d)\n", c1, c3);
+  }
+}
+
+void taskTombolSelesai() {
+  static int           lastLoggedVal = -1;
+  static unsigned long activeSinceMs = 0;
+  static unsigned long idleSinceMs   = 0;
+  static bool          alreadyFired  = false;
+
+  int cur = digitalRead(PIN_BTN_SELESAI);
+  if (cur != lastLoggedVal) {
+    lastLoggedVal = cur;
+    Serial.printf("[TOMBOL-27] Perubahan level: %d (Aktif=%d, Alarm=%d)\n", cur, btnSelesaiActive, (int)alarmOn);
+  }
+
+  // Jika ISR menangkap perubahan cepat saat sempat sibuk, langsung proses bila tidak dalam cooldown
+  bool isrTriggered = false;
+  if (btnSelesaiChanged) {
+    btnSelesaiChanged = false;
+    if (cur == btnSelesaiActive) isrTriggered = true;
+  }
+
+  if (cur == btnSelesaiActive || isrTriggered) {
+    idleSinceMs = 0;
+    if (activeSinceMs == 0) activeSinceMs = millis();
+
+    // Debounce cepat 35ms, lalu eksekusi SATU KALI per tekanan
+    if (!alreadyFired && (isrTriggered || (millis() - activeSinceMs >= 35))) {
+      alreadyFired = true;
+      if (alarmOn) {
+        kirimSelesaiDarurat();
+      } else {
+        Serial.printf("[TOMBOL FISIK SELESAI] GPIO 27 ditekan (Aktif=%d, SIAGA - tombol OK!).\n", cur);
+        buzzer(true); delay(40); buzzer(false);
+      }
+    }
+  } else {
+    activeSinceMs = 0;
+    if (alreadyFired) {
+      if (idleSinceMs == 0) idleSinceMs = millis();
+      if (millis() - idleSinceMs >= 100) {
+        alreadyFired = false;
+      }
+    }
+  }
+}
+
 void taskSerial() {
   if (!Serial.available()) return;
   char c = Serial.read();
 
   if (c == 't' || c == 'T') { matikanAlarm(); tesHardware(); return; }
   if (c == 'd' || c == 'D') { gantiModeLayar(); return; }
+  if (c == 'f' || c == 'F') {
+    if (alarmOn) kirimSelesaiDarurat();
+    else Serial.println("[SERIAL] Tidak ada alarm aktif untuk diselesaikan.");
+    return;
+  }
+  if (c == 's' || c == 'S') {
+    Serial.printf("[STATUS] WiFi=%d (%s) WS=%d FB=%d Mode=%s Internet=%d BTN27=%d Alarm=%d Key=%s\n",
+                  (int)WiFi.status(), WiFi.localIP().toString().c_str(),
+                  (int)wsTerhubung, (int)fbTerhubung, serverLineMode.c_str(),
+                  (int)internetTersedia, (int)digitalRead(PIN_BTN_SELESAI),
+                  (int)alarmOn, alarmKeyAktif.c_str());
+    return;
+  }
 
   switch (c) {
     case '1': prosesPesan("{\"type\":\"alarm\",\"state\":\"ON\",\"rumah\":\"A\",\"sumber\":\"tombol\"}"); break;
@@ -787,6 +1007,19 @@ void setup() {
 
   pinMode(PIN_LED, OUTPUT);
   pinMode(PIN_RELAY, OUTPUT);
+  pinMode(PIN_BTN_SELESAI, INPUT_PULLUP);
+  // Auto-kalibrasi polaritas tombol selesai saat boot (10 sampel)
+  int highCnt = 0;
+  for (int i = 0; i < 10; i++) {
+    if (digitalRead(PIN_BTN_SELESAI) == HIGH) highCnt++;
+    delay(10);
+  }
+  btnSelesaiIdle   = (highCnt >= 5) ? HIGH : LOW;
+  btnSelesaiActive = (btnSelesaiIdle == HIGH) ? LOW : HIGH;
+  Serial.printf("[TOMBOL SELESAI] Auto-kalibrasi GPIO 27: Idle=%s, Tekan=%s\n",
+                btnSelesaiIdle == HIGH ? "HIGH(1)" : "LOW(0)",
+                btnSelesaiActive == HIGH ? "HIGH(1)" : "LOW(0)");
+  attachInterrupt(digitalPinToInterrupt(PIN_BTN_SELESAI), isrTombolSelesai, CHANGE);
   relay(false);
   buzzerInit();
   buzzer(false);
@@ -800,20 +1033,6 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
 
-  Serial.println("[WiFi] Memindai jaringan 2.4 GHz di sekitar...");
-  int jmlNet = WiFi.scanNetworks();
-  bool targetAda = false;
-  for (int i = 0; i < jmlNet; i++) {
-    if (WiFi.SSID(i) == "Robot Rakitan Lantai 1") {
-      targetAda = true;
-      Serial.printf("[WiFi] Ditemukan 'Robot Rakitan Lantai 1' (RSSI: %d dBm, Ch: %d)\n", WiFi.RSSI(i), WiFi.channel(i));
-    }
-  }
-  if (!targetAda) {
-    Serial.println("[WiFi] PERINGATAN: SSID 'Robot Rakitan Lantai 1' belum terdeteksi di pita 2.4 GHz!");
-  }
-  WiFi.scanDelete();
-
   taskWiFi();
 
   // Mulai listener UDP untuk auto-discovery IP server lokal tanpa internet
@@ -826,8 +1045,24 @@ void setup() {
   ws.enableHeartbeat(10000, 3000, 2);
   cariServerLokalUdp();
 
-  // 2. Firebase Realtime Database Stream (Hanya aktif bila ada internet & mode bukan websocket-only)
+  // 2. Firebase Realtime Database Stream (aktif bila ada internet atau setelah DNS pulih, kecuali mode websocket-only)
   setupFirebase();
+  // Kirim 'd' (atau cek log status) lewat serial atau pastikan setupFirebase di loop tidak terhalang DNS sementara
+}
+
+// Heartbeat aktif setiap 15 detik dari ESP32 Pos Satpam ke Server Lokal
+void kirimPingPos15s() {
+  if (!wsTerhubung) return;
+  static unsigned long tLastPing = 0;
+  if (millis() - tLastPing < 15000) return;
+  tLastPing = millis();
+  JsonDocument doc;
+  doc["type"] = "ping";
+  doc["id"]   = NODE_ID;
+  doc["ts"]   = millis();
+  String out;
+  serializeJson(doc, out);
+  ws.sendTXT(out);
 }
 
 void loop() {
@@ -837,28 +1072,32 @@ void loop() {
   taskWiFi();
   if (WiFi.status() == WL_CONNECTED) {
     ws.loop();
+    kirimPingPos15s();
     cariServerLokalUdp();
     cekBalasanUdp();
 
-    // Jalankan Firebase & Cloud Server Settings AutoSync
+    // Jalankan Firebase init/sync hanya bila diperlukan (saat WS sudah terhubung, pengaturan server masuk real-time via WS tanpa blokir TLS!)
     if (millis() - tCekFb >= 15000) {
       tCekFb = millis();
       if (serverLineMode != "websocket") setupFirebase();
-      syncServerSettingsFromFirebase();
+      if (!wsTerhubung) syncServerSettingsFromFirebase();
     }
     if (serverLineMode != "websocket" && fbSudahInit && internetTersedia) {
       Firebase.ready();
+      if (fbdoStream.httpConnected()) fbTerhubung = true;
     } else if (serverLineMode == "websocket") {
       fbTerhubung = false;
     }
 
-    // Polling status ke Server Lokal tiap 4 detik
-    if (millis() - tPoll >= 4000) {
+    // Polling HTTP cadangan hanya saat WS belum terhubung (saat WS aktif, alarm & reset sudah real-time via WS!)
+    unsigned long pollInterval = wsTerhubung ? 30000 : (apiLokalTerjangkau ? 4000 : 15000);
+    if (millis() - tPoll >= pollInterval) {
       tPoll = millis();
       syncFromApi();
     }
   }
 
+  taskTombolSelesai();
   taskSerial();
   taskLampu();
   taskBuzzer();

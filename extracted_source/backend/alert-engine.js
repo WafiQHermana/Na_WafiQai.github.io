@@ -23,7 +23,33 @@ const wib = () =>
 
 function generateEventId(prefix = 'APB') {
   const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
-  return `${prefix}-${Date.now()}-${rand}`;
+  return `${Date.now()}-${prefix}-${rand}`;
+}
+
+function extractEpochMs(id, item = null) {
+  const s = String(id || '');
+  let m = /^(\d{10,15})/.exec(s);
+  if (m) return Number(m[1]);
+  m = /^[A-Za-z]+-(\d{10,15})/.exec(s);
+  if (m) return Number(m[1]);
+  if (item && item.at) {
+    const t = Date.parse(item.at);
+    if (!Number.isNaN(t)) return t;
+  }
+  if (item && item.time) {
+    const wm = /^(\d{2})\/(\d{2})\/(\d{4})[,\s]+(\d{2}):(\d{2}):(\d{2})/.exec(String(item.time).trim());
+    if (wm) {
+      return Date.UTC(Number(wm[3]), Number(wm[2]) - 1, Number(wm[1]), Number(wm[4]) - 7, Number(wm[5]), Number(wm[6]));
+    }
+  }
+  return 0;
+}
+
+function compareEventIdsDesc(idA, idB, itemA = null, itemB = null) {
+  const msA = extractEpochMs(idA, itemA);
+  const msB = extractEpochMs(idB, itemB);
+  if (msA !== msB) return msB - msA;
+  return String(idB || '').localeCompare(String(idA || ''));
 }
 
 function sanitizeEventId(raw) {
@@ -56,6 +82,7 @@ class AlertEngine {
     this.onBroadcast = null;     // diisi oleh server.js untuk meneruskan ke WebSocket Hub
     this.bootTime = Date.now();
     this._lastFbSnapshot = null;
+    this._recentLocalFinishes = {}; // key -> epochMs agar echo Firebase lama tidak memicu ulang saat proses reset
 
     this.loadLineMode();
     this.loadActive();
@@ -220,8 +247,46 @@ class AlertEngine {
     );
   }
 
+  _buildGlobalActiveAlarmPayload(actionId = '', by = '') {
+    const activeList = this.list().sort((x, y) => {
+      const rDiff = (RANK[y.priority] || 0) - (RANK[x.priority] || 0);
+      if (rDiff !== 0) return rDiff;
+      return compareEventIdsDesc(x.eventId || x.id, y.eventId || y.id, x, y);
+    });
+    if (activeList.length > 0) {
+      const cur = activeList[0];
+      return {
+        state: 'on',
+        priority: cur.priority || 'darurat',
+        eventId: cur.eventId || cur.id,
+        key: cur.key,
+        perumahanNama: cur.perumahanNama || cur.key,
+        houseNumber: cur.houseNumber || '-',
+        name: cur.name || 'Warga',
+        message: String(cur.message || 'PERINGATAN DARURAT').slice(0, 140),
+        time: cur.time || wib(),
+        activeCount: activeList.length,
+        updatedAtMs: Date.now(),
+      };
+    }
+    return {
+      state: 'off',
+      priority: 'off',
+      actionId: actionId || generateEventId('FIN'),
+      by: by || 'Satpam',
+      activeCount: 0,
+      updatedAtMs: Date.now(),
+    };
+  }
+
+  _syncGlobalActiveAlarmToCloud(actionId = '', by = '') {
+    if (!this.db || !this.isFirebaseLineEnabled()) return;
+    const payload = this._buildGlobalActiveAlarmPayload(actionId, by);
+    this.db.ref('server_settings/active_alarm').set(payload).catch(() => {});
+  }
+
   _processFirebaseSnapshot(all, silentRestore = false) {
-    if (!this.isFirebaseLineEnabled()) return;
+    if (!this.isFirebaseLineEnabled() || !all || typeof all !== 'object') return;
 
     for (const [key, h] of Object.entries(all)) {
       if (!h || typeof h !== 'object') continue;
@@ -230,11 +295,14 @@ class AlertEngine {
       const mon = h.monitor || {};
 
       if (buzzerState === 'on') {
-        const sortedIds = Object.keys(mon).sort().reverse();
-        const latestProsesId = sortedIds.find(
-          (id) => mon[id] && String(mon[id].status || 'proses').toLowerCase() === 'proses'
-        );
-        if (latestProsesId) {
+        if (this._recentLocalFinishes[key] && Date.now() - this._recentLocalFinishes[key] < 3500) {
+          continue;
+        }
+        const sortedIds = Object.keys(mon).sort((a, b) => compareEventIdsDesc(a, b, mon[a], mon[b]));
+        const latestProsesId =
+          sortedIds.find((id) => mon[id] && String(mon[id].status || 'proses').toLowerCase() === 'proses') ||
+          sortedIds[0];
+        if (latestProsesId && mon[latestProsesId]) {
           const item = mon[latestProsesId];
           const evId = sanitizeEventId(item.eventId || mainBuzzer.eventId || latestProsesId);
           if (!this.seenEvents.has(evId)) {
@@ -252,7 +320,9 @@ class AlertEngine {
               time: item.time,
               silentNotify: silentRestore,
               skipFirebaseMonitorWrite: true,
-            }).catch((e) => console.error('[ENGINE FB-IN]', e.message));
+            })
+              .then(() => this._syncGlobalActiveAlarmToCloud())
+              .catch((e) => console.error('[ENGINE FB-IN]', e.message));
           } else {
             const seen = this.seenEvents.get(evId);
             if (seen && seen.firstVia !== 'firebase' && !seen.firebaseEchoSeen) {
@@ -266,11 +336,13 @@ class AlertEngine {
         }
       } else if (buzzerState === 'off' && this.active[key]) {
         const actId = sanitizeEventId(mainBuzzer.actionId || '');
-        this.finish(key, mainBuzzer.by || 'Satpam (Firebase)', {
+        this.finish(key, mainBuzzer.by || 'Satpam (Online/Firebase)', {
           actionId: actId,
           via: 'firebase',
           skipFirebaseWrite: true,
-        }).catch(() => {});
+        })
+          .then(() => this._syncGlobalActiveAlarmToCloud(actId, mainBuzzer.by || 'Satpam (Online/Firebase)'))
+          .catch(() => {});
       }
     }
   }
@@ -409,6 +481,7 @@ class AlertEngine {
       const st = { state: 'on', priority: a.priority, eventId: a.eventId };
       up['perumahan/' + key + '/buzzers/main'] = st;
       up['perumahan/' + key + '/buzzers/buzzer_utama'] = st;
+      up['server_settings/active_alarm'] = this._buildGlobalActiveAlarmPayload();
     }
     if (this.syncEngine) {
       this.syncEngine.mutate(up, { syncId: a.eventId, label: `alarm_trigger:${key}:${a.eventId}` }).catch(() => {});
@@ -462,6 +535,24 @@ class AlertEngine {
     this.saveSeen();
 
     const a = this.active[key];
+    this._recentLocalFinishes[key] = Date.now();
+
+    // Kumpulkan HANYA ID monitor yang masih berstatus 'proses' sebelum diubah menjadi 'selesai'
+    const prosesIds = new Set(a && Array.isArray(a.ids) ? a.ids : []);
+    const localMonBefore =
+      this.localStore &&
+      this.localStore.state &&
+      this.localStore.state.perumahan &&
+      this.localStore.state.perumahan[key] &&
+      this.localStore.state.perumahan[key].monitor;
+    if (localMonBefore) {
+      Object.keys(localMonBefore).forEach((id) => {
+        if (localMonBefore[id] && String(localMonBefore[id].status || 'proses').toLowerCase() === 'proses') {
+          prosesIds.add(id);
+        }
+      });
+    }
+
     delete this.active[key];
     this.saveActive();
     this._writeLocalCacheFinish(key, actionId, by);
@@ -500,20 +591,12 @@ class AlertEngine {
     // Pastikan status selesai & buzzer off juga tersinkron ke Cloud (atau antrean Offline Outbox!)
     if (!opts.skipFirebaseWrite && (this.isFirebaseLineEnabled() || (this.syncEngine && this.syncEngine.settings.autoSync))) {
       const up = {};
-      if (a && Array.isArray(a.ids)) {
-        a.ids.forEach((id) => { up['perumahan/' + key + '/monitor/' + id + '/status'] = 'selesai'; });
-      }
-      // Sertakan semua monitor lokal yang baru saja ditutup menjadi 'selesai'
-      const localMon = this.localStore && this.localStore.state && this.localStore.state.perumahan[key] && this.localStore.state.perumahan[key].monitor;
-      if (localMon) {
-        Object.keys(localMon).forEach((id) => {
-          if (localMon[id] && localMon[id].status === 'selesai') {
-            up['perumahan/' + key + '/monitor/' + id + '/status'] = 'selesai';
-          }
-        });
-      }
+      prosesIds.forEach((id) => {
+        up['perumahan/' + key + '/monitor/' + id + '/status'] = 'selesai';
+      });
       up['perumahan/' + key + '/buzzers/main'] = { state: 'off', priority: 'off', actionId, by };
       up['perumahan/' + key + '/buzzers/buzzer_utama'] = { state: 'off', priority: 'off', actionId, by };
+      up['server_settings/active_alarm'] = this._buildGlobalActiveAlarmPayload(actionId, by);
 
       if (this.syncEngine) {
         this.syncEngine.mutate(up, { syncId: actionId, label: `alarm_finish:${key}:${actionId}` }).catch(() => {});
@@ -585,22 +668,80 @@ class AlertEngine {
   }
 
   latestAlert() {
-    const list = Object.values(this.active).sort((x, y) => String(y.id).localeCompare(String(x.id)));
+    const list = Object.values(this.active).sort((x, y) => compareEventIdsDesc(x.eventId || x.id, y.eventId || y.id, x, y));
     return list[0] || null;
   }
   list() { return Object.values(this.active); }
   deviceList() { return Object.values(this.devices).sort((a, b) => (a.key + a.device).localeCompare(b.key + b.device)); }
   readLog(n = 40) {
+    let localRows = [];
     try {
-      const rows = fs.readFileSync(LOG_FILE, 'utf8').trim().split('\n').slice(-400)
+      localRows = fs.readFileSync(LOG_FILE, 'utf8').trim().split('\n').slice(-400)
         .map((l) => { try { return JSON.parse(l); } catch (e) { return null; } })
         .filter((e) => e && e.event);
-      return rows.reverse().slice(0, n);
-    } catch (e) { return []; }
+    } catch (e) { localRows = []; }
+
+    const seenTriggerIds = new Set();
+    for (const r of localRows) {
+      if (r.event === 'trigger') {
+        if (r.eventId) seenTriggerIds.add(String(r.eventId));
+        if (r.id) seenTriggerIds.add(String(r.id));
+      }
+    }
+
+    // Gabungkan riwayat monitor dari Firebase Cloud / Cache Lokal agar alarm dari Server Online juga tampil tersinkron!
+    const cloudRows = [];
+    if (this.isFirebaseLineEnabled() && this.localStore && this.localStore.state && this.localStore.state.perumahan) {
+      const daftar = this.localStore.state.daftar || {};
+      for (const [key, h] of Object.entries(this.localStore.state.perumahan)) {
+        if (!h || !h.monitor) continue;
+        // Lewati duplikat key beda huruf besar/kecil bila tidak terdaftar di daftar_perumahan (mis. "Nung" vs "nung")
+        if (Object.keys(daftar).length > 0 && !daftar[key] && daftar[key.toLowerCase()]) continue;
+        const perumNama = (h.info && h.info.nama) || daftar[key] || key;
+        const monIds = Object.keys(h.monitor)
+          .sort((a, b) => compareEventIdsDesc(a, b, h.monitor[a], h.monitor[b]))
+          .slice(0, n);
+        for (const id of monIds) {
+          const m = h.monitor[id];
+          if (!m) continue;
+          const evId = String(m.eventId || id);
+          if (seenTriggerIds.has(evId) || seenTriggerIds.has(id)) continue;
+          const ms = extractEpochMs(evId, m) || extractEpochMs(id, m);
+          if (!ms) continue;
+          seenTriggerIds.add(evId);
+          cloudRows.push({
+            at: new Date(ms).toISOString(),
+            _sortMs: ms,
+            event: 'trigger',
+            id: evId,
+            eventId: evId,
+            via: m.via || 'firebase-online',
+            key,
+            perumahanNama: perumNama,
+            houseNumber: m.houseNumber != null ? String(m.houseNumber) : '-',
+            name: m.name || 'Warga',
+            priority: m.priority || 'darurat',
+            status: m.status || 'selesai',
+            message: m.message || 'Peringatan Firebase Cloud',
+          });
+        }
+      }
+    }
+
+    const merged = localRows
+      .map((r) => ({ ...r, _sortMs: Date.parse(r.at) || extractEpochMs(r.eventId || r.id, r) || 0 }))
+      .concat(cloudRows)
+      .sort((a, b) => b._sortMs - a._sortMs)
+      .slice(0, n)
+      .map(({ _sortMs, ...clean }) => clean);
+
+    return merged;
   }
 }
 
 AlertEngine.generateEventId = generateEventId;
 AlertEngine.sanitizeEventId = sanitizeEventId;
+AlertEngine.extractEpochMs = extractEpochMs;
+AlertEngine.compareEventIdsDesc = compareEventIdsDesc;
 AlertEngine.VALID_LINE_MODES = VALID_LINE_MODES;
 module.exports = AlertEngine;

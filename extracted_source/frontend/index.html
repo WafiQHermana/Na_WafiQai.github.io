@@ -421,7 +421,10 @@
     } catch (e) { $("#logBody").innerHTML = `<tr><td colspan="7" class="muted">${esc(e.message)}</td></tr>`; }
   }
   $("#btnLog").onclick = loadLog; loadLog();
-  const onWsRefresh = () => loadLog();
+  const onWsRefresh = async () => {
+    loadLog();
+    try { sum = await api.summary(); renderKpis(); } catch (e) {}
+  };
   window.addEventListener("apb:ws-alarm", onWsRefresh);
   window.addEventListener("apb:line-mode", onWsRefresh);
   const logTimer = setInterval(loadLog, 15000);

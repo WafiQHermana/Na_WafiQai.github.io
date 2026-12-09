@@ -213,19 +213,27 @@ module.exports = function createDataRouter(db, engine, getSyncEngine) {
     '/summary',
     wrap(async (req, res) => {
       const p = store.state.perumahan;
+      const daftar = store.state.daftar || {};
       let totalUsers = 0;
       let latestId = '';
+      let latestMs = -1;
       let latestEntry = null;
       let latestHouse = null;
       let latestHouseKey = '';
 
       for (const key of Object.keys(p)) {
+        if (Object.keys(daftar).length > 0 && !daftar[key] && daftar[key.toLowerCase()]) continue;
         const h = p[key] || {};
         const monitor = h.monitor || {};
         for (const id of Object.keys(monitor)) {
-          if (id > latestId) {
+          const item = monitor[id];
+          const ms = engine && engine.constructor && engine.constructor.extractEpochMs
+            ? engine.constructor.extractEpochMs(id, item)
+            : 0;
+          if (ms > latestMs || (ms === latestMs && id > latestId)) {
+            latestMs = ms;
             latestId = id;
-            latestEntry = monitor[id];
+            latestEntry = item;
             latestHouse = h;
             latestHouseKey = key;
           }
@@ -267,7 +275,7 @@ module.exports = function createDataRouter(db, engine, getSyncEngine) {
       }
 
       res.json({
-        totalPerumahan: Object.keys(p).length,
+        totalPerumahan: Object.keys(daftar).length || Object.keys(p).length,
         totalUsers,
         buzzer: buzzerOut || { state, priority },
         alert,
@@ -339,9 +347,11 @@ module.exports = function createDataRouter(db, engine, getSyncEngine) {
 
       const info = data.info || {};
       const users = Object.keys(data.users || {}).map((id) => publicUser(id, data.users[id]));
+      const compareDesc = engine && engine.constructor && engine.constructor.compareEventIdsDesc
+        ? (a, b) => engine.constructor.compareEventIdsDesc(a, b, data.monitor[a], data.monitor[b])
+        : (a, b) => String(b).localeCompare(String(a));
       const monitor = Object.keys(data.monitor || {})
-        .sort()
-        .reverse() // ID terbaru di atas
+        .sort(compareDesc) // ID kronologis terbaru di atas
         .map((id) => {
           const m = data.monitor[id] || {};
           return {

@@ -69,7 +69,7 @@ function generateEventId(prefix = "APB") {
   if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
   else for (let i = 0; i < 3; i++) bytes[i] = Math.floor(Math.random() * 256);
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return `${prefix}-${Date.now()}-${hex}`;
+  return `${Date.now()}-${prefix}-${hex}`;
 }
 
 const state = {

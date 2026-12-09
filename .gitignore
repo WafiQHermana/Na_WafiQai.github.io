@@ -30,6 +30,25 @@ extracted_source/backend/data/*.jsonl
 
 # Arsip backup lama berukuran besar (>100 MB batas GitHub)
 *.tar.gz
+*.rar
+
+# Skrip uji coba & debug serial sementara di root (agar repo GitHub tetap rapi)
+read_long.ps1
+read_satpam.ps1
+read_serial.ps1
+read_serial_loop.ps1
+read_serial_raw.ps1
+reboot_and_read.ps1
+scan_ports.ps1
+watch_com.ps1
+download_driver.ps1
+finish.json
+finish_nung.ps1
+test_malang.ps1
+test_multi_alarm.ps1
+test_nung.ps1
+test_panic.json
+test_second_alarm.ps1
 
 # File sementara kompilasi APK (file hasil akhir *.apk di root TETAP di-push!)
 *.apk.idsig

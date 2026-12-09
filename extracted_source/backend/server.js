@@ -403,7 +403,7 @@ function getCombinedActiveAlarms() {
       if (String(mainBuzzer.state || 'off').toLowerCase() !== 'on') continue;
 
       const mon = h.monitor || {};
-      const sortedIds = Object.keys(mon).sort().reverse();
+      const sortedIds = Object.keys(mon).sort((a, b) => AlertEngine.compareEventIdsDesc(a, b, mon[a], mon[b]));
       const activeId = sortedIds.find((id) => String((mon[id] && mon[id].status) || 'proses').toLowerCase() === 'proses') || sortedIds[0];
       const item = (activeId && mon[activeId]) || {};
       const info = h.info || {};
